@@ -8,11 +8,11 @@ en [ARCHITECTURE/SESSION.md](../ARCHITECTURE/SESSION.md).
 
 ## Antes de empezar
 
-1. Aprovisioná en el dashboard: ecosystem → identity pool → app. Guardá el
+1. Aprovisiona en el dashboard: ecosystem → identity pool → app. Guarda el
    `app_id`.
-2. Si tu backend va a verificar tokens o emitir eventos, creá una API key con
+2. Si tu backend va a verificar tokens o emitir eventos, crea una API key con
    los scopes que necesite (`events:write`, `users:read_app`, …).
-3. Agregá el origen de tu app a `CORS_ALLOWED_ORIGINS` del Core. Sin esto el
+3. Agrega el origen de tu app a `CORS_ALLOWED_ORIGINS` del Core. Sin esto el
    browser no puede hablarle.
 
 ```bash
@@ -40,7 +40,7 @@ en `metadata`, que es `app_memberships.local_metadata`. Se lee con `getUser()`
 y se escribe con `updateProfile()`.
 
 > `metadata` la escribe el propio usuario. Úsala para mostrar, **nunca para
-> autorizar**. Para autorizar, mirá `membership_role` o los `scopes` del token
+> autorizar**. Para autorizar, mira `membership_role` o los `scopes` del token
 > verificado en tu backend.
 
 ---
@@ -82,7 +82,7 @@ sesión JWT de NextAuth y el rol inyectado en el callback `session`.
   `user.membership_role` (el de Gateward).
 - El `middleware.ts` pasa a `createGatewardMiddleware` — ver Patrón E.
 - Tu matriz RBAC **se queda como está**. Sigue siendo tuya; solo cambia de
-  dónde sale el rol que le pasás.
+  dónde sale el rol que le pasas.
 
 ⚠ El bootstrap "primer usuario = admin" no es automático: el primer `app_admin`
 lo promueve un platform admin, porque dentro de la app todavía no hay nadie con
@@ -96,13 +96,13 @@ mirror a localStorage para que el interceptor de axios los lea.
 - El store deja de guardar tokens: eso es del SDK. Guarda solo estado de UI.
 - Tu módulo de storage → `createWebStorage()`. Si versionabas las claves
   (`:v1`) era buena idea; el SDK usa una sola, así que para forzar un sign-out
-  global cambiá su nombre.
-- El interceptor de axios → `auth.createFetch()`, o dejá axios y usá
+  global cambia su nombre.
+- El interceptor de axios → `auth.createFetch()`, o deja axios y usa
   `auth.getAccessToken()` en el interceptor.
 - Si tu `register()` devolvía tokens (auto-login), **eso se puede**:
-  aprovisioná la app con `require_email_verification: false` y `register()`
+  aprovisiona la app con `require_email_verification: false` y `register()`
   persiste los tokens y emite `signed_in`. Con la verificación activa, el flujo
-  es registro → "revisá tu correo" → login.
+  es registro → "revisa tu correo" → login.
 
 ## Patrón D — JWT propio + localStorage
 
@@ -144,7 +144,7 @@ Requiere que el cliente use `withSessionMarker(...)`, o el server nunca ve la
 cookie.
 
 > **No es autenticación.** Decide si el server pinta el layout autenticado, nada
-> más. La cookie es falsificable; autorizá en tu API.
+> más. La cookie es falsificable; autoriza en tu API.
 
 ---
 
@@ -236,7 +236,7 @@ en paralelo — que era el camino peligroso.
 
 El re-hash a Argon2id pasa solo, en el primer login de cada usuario: para el
 usuario es transparente, escribe su contraseña de siempre. Cualquier otro
-formato se rechaza **en el import**, no en el primer login, así que te enterás
+formato se rechaza **en el import**, no en el primer login, así que te enteras
 al migrar y no cuando el usuario no pueda entrar.
 
 Detalles operativos (máximo 200 por request, veredicto por fila, una fila mala
@@ -269,7 +269,7 @@ el token de verificación solo queda en los logs del Core y no hay forma de comp
 el alta desde afuera.
 
 La prueba que de verdad valida el aislamiento es la última del checklist del Core
-(`docs/GUIDES/INTEGRATION_TESTING.md`): **el usuario de QA tiene que dar 401 contra
+(`gateward-core/docs/GUIDES/INTEGRATION_TESTING.md`): **el usuario de QA tiene que dar 401 contra
 el `app_id` de producción.** Córrela antes de dar por buena una integración.
 
 ## Bloqueadores conocidos

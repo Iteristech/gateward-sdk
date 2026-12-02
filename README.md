@@ -13,11 +13,13 @@ OpenAPI** (`GET /api-docs/openapi.json`), no a mano.
 - `@gateward/sdk/next` — gating SSR por cookie marcadora (Next middleware, Remix,
   SvelteKit: solo usa Request/Response estándar).
 
-> **Alcance:** este SDK cubre la superficie de **cliente/integrador** solamente. Las
-> operaciones de **admin/control-plane** (gestión de ecosystems, usuarios, api keys, ver
-> todos los eventos) **no** viven acá — son del dashboard admin, construidas sobre el
-> primitivo `AuthSession` que este paquete exporta. Así ningún integrador hereda superficie
-> admin.
+> **Alcance:** este SDK cubre la superficie de **cliente/integrador**. Con API key,
+> `@gateward/sdk/server` también cubre la gestión de acceso de **una app**: invitaciones, lista
+> de espera, miembros y roles, listas de correo, notificaciones, formularios y los eventos de
+> esa app. Lo que queda fuera es el **control-plane** (ecosystems, identity pools, apps, api
+> keys, proveedores de email, webhooks y los eventos de todos los ecosystems): es del dashboard
+> admin, construido sobre el primitivo `AuthSession` que este paquete exporta. Así ningún
+> integrador hereda superficie de plataforma.
 
 ## Instalación
 
@@ -26,7 +28,7 @@ Cada tag `vX.Y.Z` crea un GitHub Release con el tarball ya compilado. Se instala
 URL, sin clonar ni compilar:
 
 ```bash
-pnpm add https://github.com/Iteristech/gateward-sdk/releases/download/v0.1.0/gateward-sdk-0.1.0.tgz
+pnpm add https://github.com/Iteristech/gateward-sdk/releases/download/v0.2.0/gateward-sdk-0.2.0.tgz
 ```
 
 Para desarrollar el SDK junto a una app, el repo clonado al lado, como hacen el dashboard y el demo:
@@ -123,7 +125,7 @@ const off = auth.onAuthStateChange(({ event, tokens }) => {
 | `session_expired` | el refresh token murió del lado del server — la sesión local ya está borrada |
 
 `session_expired` está separado de `signed_out` a propósito: el primero es el
-server tirando la sesión bajo los pies de la app (redirigí ya), el segundo es
+server tirando la sesión bajo los pies de la app (redirige ya), el segundo es
 el usuario yéndose. Sin esta señal el SDK limpia el storage en silencio y la UI
 sigue pintando una sesión que no existe.
 
@@ -168,7 +170,7 @@ sesiones, y un **`X-Gateward-Timezone`** (IANA, detectado vía `Intl`). Controla
 
 ## React
 
-`react` es un **peer dependency opcional**: solo hace falta si importás este
+`react` es un **peer dependency opcional**: solo hace falta si importas este
 subpath.
 
 ```tsx
@@ -190,7 +192,7 @@ function Nav() {
 ```
 
 Pasá `config` (el provider construye el cliente) o `auth` (un `GatewardAuth`
-que ya tenés, para compartirlo con código fuera de React).
+que ya tienes, para compartirlo con código fuera de React).
 
 | Del contexto | Qué es |
 |---|---|
@@ -226,7 +228,7 @@ La solución es una **cookie marcadora no secreta**: no lleva credencial, solo
 el hecho de que existe una sesión.
 
 ```ts
-// donde creás el cliente
+// donde creas el cliente
 const auth = new GatewardAuth({
   baseUrl, appId,
   storage: withSessionMarker(createWebStorage()),
@@ -257,7 +259,7 @@ un predicado propio. Un visitante deslogueado en ruta protegida va a
 > server se molesta en pintar el layout autenticado. La cookie es falsificable
 > y no contiene credencial, así que falsificarla solo consigue una shell vacía
 > — toda llamada a datos sigue necesitando un token real y responde 401 sin él.
-> Autorizá en tu API, nunca acá.
+> Autoriza en tu API, nunca acá.
 
 `@gateward/sdk/next` no importa nada de `next`: habla solo `Request`/`Response`
 estándar, así que el mismo helper sirve en un loader de Remix, en hooks de
@@ -283,8 +285,8 @@ Tres cosas que muerden:
 - **Bootstrap.** El primer `app_admin` lo promueve un platform admin: dentro de
   la app todavía no hay nadie con `app:user_manage`. Es huevo-gallina inevitable.
 - **Desfase de scopes.** Los scopes se re-derivan en `/v1/auth/refresh`, así que
-  un recién promovido conserva los viejos hasta 15 min. Si cambiás **tu propio**
-  rol, `auth.setMemberRole()` fuerza el refresh por vos. Si lo cambia otro, el
+  un recién promovido conserva los viejos hasta 15 min. Si cambias **tu propio**
+  rol, `auth.setMemberRole()` fuerza el refresh por ti. Si lo cambia otro, el
   usuario ve el cambio en su próximo refresh.
 - **409 al degradar al último admin.** Un `app_admin` no puede dejar la app sin
   administradores; solo un platform admin puede. El SDK propaga el 409.
@@ -332,7 +334,7 @@ están en este SDK** — son del dashboard admin. Se construyen extendiendo el p
 single-flight, reintento 401, storage) y llamando `authedRequest(method, path, opts)`.
 Ver el módulo `src/lib/gateward/` del repo `gateward-dashboard`.
 
-> El browser hablando cross-origin con el Core necesita CORS: configurá
+> El browser hablando cross-origin con el Core necesita CORS: configura
 > `CORS_ALLOWED_ORIGINS` en el Core (HARDEN-001) con el origen del dashboard.
 
 ## Errores y observabilidad
@@ -394,7 +396,7 @@ las reglas que fallan, sin round-trip. Es pre-chequeo de UX: el Core aplica las
 mismas reglas y manda.
 
 > Si el browser corre en un origin que no está en la allowlist del app, este
-> endpoint responde **403** como el resto. En desarrollo, registrá el puerto
+> endpoint responde **403** como el resto. En desarrollo, registra el puerto
 > local o vas a ver un 403 que parece un bug del SDK.
 
 ### Qué Core usa cada ambiente
@@ -430,7 +432,7 @@ mismos registros. Producción nunca se mezcla con eso.
 Cada app define su propia política (`password_policy` en el `AppResponse`), así
 que el Core rechaza con mensajes específicos — `password must contain digits
 only`, `...at least one uppercase letter`, `...at most 4 characters` — en vez
-del viejo "mínimo 8" genérico. Renderizá el mensaje del server, no uno propio:
+del viejo "mínimo 8" genérico. Renderiza el mensaje del server, no uno propio:
 
 ```ts
 try {
@@ -445,7 +447,7 @@ try {
 Si la app corre con `require_email_verification: false`, `register()` recibe el
 par de tokens, lo persiste y emite `signed_in` — el usuario queda logueado sin
 pasar por el correo. Con la verificación activa no hay sesión hasta que el
-email esté confirmado. **No asumas ninguno de los dos**: mirá `isAuthenticated`
+email esté confirmado. **No asumas ninguno de los dos**: mira `isAuthenticated`
 (o `status` en React) después del registro.
 
 ## Email y baja de cuenta
@@ -463,7 +465,7 @@ Tres cosas que conviene reflejar en la UI:
   otro se ve como éxito. Decile al usuario que el cambio solo aplica cuando
   confirme **desde esa bandeja**.
 - **Confirmar el cambio revoca todas las sesiones del pool.** El SDK lo trata
-  como logout y limpia la sesión local: mandá al usuario a login con el email
+  como logout y limpia la sesión local: manda al usuario a login con el email
   nuevo.
 - **`deleteAccount` es por app.** Darse de baja de una no lo borra de las otras
   del ecosistema; la identidad se anonimiza recién cuando no le queda ninguna
@@ -624,7 +626,7 @@ contra el Core local:
 
 ```bash
 pnpm gen:contract   # corre el bin dump_openapi del Core → openapi.json → gen:types
-# o, si ya tenés openapi.json:
+# o, si ya tienes openapi.json:
 pnpm gen:types
 ```
 

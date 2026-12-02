@@ -46,7 +46,7 @@ Un dry run sin publicar nada:
 pnpm publish --dry-run --no-git-checks
 ```
 
-Revisá la lista de archivos que imprime: no debe aparecer `src/`, `test/`, ni
+Revisa la lista de archivos que imprime: no debe aparecer `src/`, `test/`, ni
 `openapi.json`.
 
 ## Cada release
