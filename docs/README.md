@@ -4,7 +4,7 @@
 
 ## Estructura
 
-> Derivada de [`.doctos.yml`](../.doctos.yml). Editá ese archivo, no esta tabla.
+> Derivada de [`.doctos.yml`](../.doctos.yml). Edita ese archivo, no esta tabla.
 
 | Carpeta / archivo | Contenido |
 |---|---|
@@ -16,10 +16,23 @@
 
 ## Alcance, para no buscar lo que no está
 
-Este SDK cubre la superficie de **cliente/integrador**. Las operaciones de admin
-(ecosystems, usuarios, api keys, email providers, webhooks) viven en el dashboard, sobre el
-primitivo `AuthSession` que este paquete exporta. Por eso `openapi.json` trae 79 paths y el
-SDK envuelve solo los que no son de control-plane.
+Este SDK cubre la superficie de **cliente/integrador**, incluida la gestión de acceso de una
+app con API key (invitaciones, lista de espera, miembros, listas, formularios en
+`@gateward/sdk/server`). El **control-plane** (ecosystems, identity pools, apps, api keys,
+proveedores de email, webhooks) vive en el dashboard, sobre el primitivo `AuthSession` que este
+paquete exporta. Por eso `openapi.json` trae 81 paths y el SDK envuelve solo los que no son de
+control-plane.
+
+## Documentos
+
+| Documento | Para qué |
+|---|---|
+| [DEVELOPMENT.md](./DEVELOPMENT.md) | Setup, gate, contrato, ramas y CI |
+| [ARCHITECTURE/SESSION.md](./ARCHITECTURE/SESSION.md) | Diseño de sesión, refresh, cookie marcadora y sync entre pestañas |
+| [GUIDES/MIGRATION.md](./GUIDES/MIGRATION.md) | Migrar una app desde otros patrones de auth |
+| [GUIDES/RELEASING.md](./GUIDES/RELEASING.md) | SemVer y publicación por tag |
+| [TASK_TODO.md](./TASK_TODO.md) | Backlog activo |
+| [TASK_COMPLETED/README.md](./TASK_COMPLETED/README.md) | Reglas del archivo mensual: `2609.md`, `2610.md`, `2611.md`, `2612.md` |
 
 ## Reglas de escritura
 
