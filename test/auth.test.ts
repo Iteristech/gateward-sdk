@@ -11,7 +11,7 @@ function tokenResponse(exp: number, scopes: string[] = []): StubResponse {
       access_token: fakeAccessToken(exp, scopes),
       refresh_token: `refresh-${exp}`,
       token_type: "Bearer",
-      expires_in: 900,
+      expires_in: exp - Math.floor(Date.now() / 1000),
     },
   };
 }

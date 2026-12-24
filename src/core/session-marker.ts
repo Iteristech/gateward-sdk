@@ -26,6 +26,8 @@ export function withSessionMarker(
   const path = opts.path ?? "/";
 
   const wrapped: TokenStorage = {
+    // Forwarded, like `subscribe`: without it tabs would refresh unlocked.
+    ...(storage.lockName ? { lockName: storage.lockName } : {}),
     get: () => storage.get(),
     async set(tokens: TokenSet) {
       await storage.set(tokens);
