@@ -62,7 +62,7 @@ import {
   type SendNotificationInput,
 } from "./core/messaging.js";
 import { route } from "./core/route.js";
-import { JwtVerifier } from "./jwt/verify.js";
+import { JwtVerifier, type VerifyTokenOptions } from "./jwt/verify.js";
 import type {
   CreatedInvitation,
   FormDefinition,
@@ -422,14 +422,14 @@ export class GatewardServer {
     return deleteSubmission(this.http, { apiKey: this.apiKey }, appId, slug, id);
   }
 
-  /** Verify a Gateward access token locally (ES256 via JWKS). It must have
-   *  been issued for `audience` (an app id, or several), by default this
-   *  client's `appId`. Throws if it wasn't, and if there is neither. */
+  /** Verify a Gateward access token locally (ES256 via JWKS), issued for the
+   *  app ids you expect, by default this client's `appId`; throws without any.
+   *  `{ requireMfa: true }` also demands a second factor. */
   verifyToken(
     token: string,
-    audience?: string | string[],
+    expect?: string | string[] | VerifyTokenOptions,
   ): Promise<GatewardClaims> {
-    return this.verifier.verify(token, audience);
+    return this.verifier.verify(token, expect);
   }
 }
 
@@ -441,6 +441,7 @@ export type {
   WaitlistStatus,
 } from "./core/access.js";
 export type { PutFormInput, SubmissionStatus } from "./core/forms.js";
+export type { VerifyTokenOptions } from "./jwt/verify.js";
 export type {
   BroadcastInput,
   CreateMailingListInput,

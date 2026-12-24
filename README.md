@@ -217,6 +217,7 @@ que ya tienes, para compartirlo con código fuera de React).
 | `error` | último fallo de `login`/`register`/`logout`; se limpia al reintentar. Incluye `sessionError` |
 | `sessionError` | `Error \| null`: no se pudo comprobar la sesión (red, 5xx). `status` sigue en `loading` |
 | `login`, `register`, `logout`, `refreshUser` | acciones |
+| `mfaChallenge`, `recoveryCodes` y sus acciones | el segundo factor al entrar: [En React](#en-react) |
 | `auth` | el cliente, como escape hatch |
 
 **`loading` importa.** Es la ventana de bootstrap: al montar, el provider
@@ -357,6 +358,63 @@ await auth.disableMfa(code); // 403 si la app lo exige
 
 `getAppConfig()` trae la política de la app en `mfa_policy`. Cuando pasa a `required`, las sesiones
 abiertas sin segundo factor terminan en su siguiente refresh (`session_expired`).
+
+### En React
+
+`login` y `register` siguen rechazando con `MfaRequiredError`, pero no llena `error`: el provider guarda
+el reto en `mfaChallenge` y tu app muestra el paso que toca.
+
+```tsx
+function Gate({ children }: { children: ReactNode }) {
+  const { isAuthenticated, mfaChallenge, recoveryCodes, dismissRecoveryCodes } = useAuth();
+  if (recoveryCodes) return <SaveCodes codes={recoveryCodes} onDone={dismissRecoveryCodes} />;
+  if (mfaChallenge) return mfaChallenge.enrolled ? <CodeForm /> : <EnrollForm />;
+  return isAuthenticated ? children : <LoginForm />;
+}
+
+function CodeForm() {
+  const { verifyMfa, cancelMfa, error } = useAuth();
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        const code = String(new FormData(e.currentTarget).get("code"));
+        verifyMfa(code).catch(() => {}); // el fallo queda en `error`
+      }}
+    >
+      <input name="code" autoComplete="one-time-code" />
+      {error && <p>{error.message}</p>}
+      <button>Entrar</button>
+      <button type="button" onClick={cancelMfa}>Volver</button>
+    </form>
+  );
+}
+```
+
+- `EnrollForm` llama `enrollMfa()`, dibuja el QR y termina con `confirmMfa(code)`. Llama `enrollMfa()`
+  desde un botón, no desde un efecto: cada llamada cambia el secreto.
+- Pon `recoveryCodes` primero, como arriba. Al confirmar ya hay sesión, y sin eso la pantalla de los
+  códigos desaparece antes de que alguien los lea.
+- Si el reto vence (401), `mfaChallenge` vuelve a `null` y tu app regresa a la contraseña.
+- El reto vive en memoria: una recarga vuelve a la contraseña. Con el middleware de
+  [Next](#ssr--nextjs), muestra el código en la misma ruta del login: hasta terminar no hay cookie marcadora.
+- La pantalla de seguridad de quien ya entró usa el cliente: `auth.getMfaStatus()`, `auth.enrollMfa({ password })`.
+
+### En tu backend
+
+Para una acción delicada, pide que la sesión haya usado el segundo factor:
+
+```ts
+try {
+  const claims = await gw.verifyToken(token, { requireMfa: true });
+} catch (err) {
+  const needsMfa = (err as { claim?: string }).claim === "amr"; // token válido, falta el factor
+  return new Response(null, { status: needsMfa ? 403 : 401 });
+}
+```
+
+Un token sin `amr` se rechaza. Responde 403 y no 401: ante un 401, `createFetch()` renueva el token y
+reintenta, y eso no agrega el factor. Para otra audiencia, `{ audience: "<APP_ID>", requireMfa: true }`.
 
 ## Roles de app (miembros)
 

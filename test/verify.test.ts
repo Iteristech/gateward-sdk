@@ -213,3 +213,46 @@ describe("audience", () => {
     await expect(verifier.verify(await sign("app-789"), apps)).rejects.toThrow();
   });
 });
+
+describe("requireMfa", () => {
+  const setup = async () => {
+    const { sign, fetch } = await withKeys();
+    const server = new GatewardServer({ baseUrl: BASE, apiKey: "k", appId: "app-123", fetch });
+    const token = (amr?: unknown, aud = "app-123") =>
+      sign({ sub: "user-1", aud, ...(amr !== undefined ? { amr } : {}) });
+    return { server, token };
+  };
+
+  it("accepts a session that used a second factor", async () => {
+    const { server, token } = await setup();
+
+    const claims = await server.verifyToken(await token(["pwd", "otp", "mfa"]), { requireMfa: true });
+
+    expect(claims.amr).toEqual(["pwd", "otp", "mfa"]);
+  });
+
+  it.each([
+    ["only the password", ["pwd"]],
+    ["no amr, from an older Core", undefined],
+    ["an empty amr", []],
+    ["an amr that is not a list", "pwd mfa"],
+  ])("rejects a token with %s", async (_name, amr) => {
+    const { server, token } = await setup();
+    const signed = await token(amr);
+
+    await expect(server.verifyToken(signed, { requireMfa: true })).rejects.toMatchObject({
+      code: "ERR_JWT_CLAIM_VALIDATION_FAILED",
+      claim: "amr",
+    });
+    expect((await server.verifyToken(signed)).sub).toBe("user-1");
+  });
+
+  it("still checks the audience, by default or the one given", async () => {
+    const { server, token } = await setup();
+    const foreign = await token(["pwd", "mfa"], "other-app");
+
+    await expect(server.verifyToken(foreign, { requireMfa: true })).rejects.toMatchObject({ claim: "aud" });
+    const claims = await server.verifyToken(foreign, { audience: "other-app", requireMfa: true });
+    expect(claims.sub).toBe("user-1");
+  });
+});

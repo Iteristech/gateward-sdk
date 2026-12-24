@@ -30,6 +30,10 @@ que el SDK expone es `minor`; cambiar la firma de un método existente es
 - Segundo factor en `GatewardAuth` y `AuthSession`: `login()` y `register()` lanzan `MfaRequiredError`
   (`mfaToken`, `enrolled`) y se termina con `verifyMfa`, o con `enrollMfa` y `confirmMfa`. Con sesión:
   `getMfaStatus`, `replaceRecoveryCodes` y `disableMfa`.
+- Segundo factor en React: `useAuth()` trae `mfaChallenge`, `verifyMfa`, `enrollMfa`, `confirmMfa`,
+  `cancelMfa`, `recoveryCodes` y `dismissRecoveryCodes`.
+- `verifyToken(token, { requireMfa: true })` y `JwtVerifier.verify` rechazan una sesión sin segundo
+  factor, también si el token no trae `amr`. El segundo argumento acepta `{ audience, requireMfa }`.
 - `mfa_policy` en `getAppConfig()` y `amr` en `GatewardClaims`.
 - `sessionError` en `useAuth()`: por qué no se pudo comprobar la sesión. `AuthStatus` no cambia.
 - `safeNext(next, fallback)` en `@gateward/sdk` y `@gateward/sdk/next`: valida el `?next=` del
