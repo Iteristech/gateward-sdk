@@ -9,14 +9,31 @@ que el SDK expone es `minor`; cambiar la firma de un método existente es
 
 ## [Unreleased]
 
+### Al actualizar
+
+- **`verifyToken` exige una audiencia.** Sin el segundo argumento usa el `appId` del
+  `GatewardServer`, y si tampoco hay, lanza. Antes aceptaba el token de cualquier app del Core.
+  - Si llamas `verifyToken(token)`: configura `appId` en el `GatewardServer`.
+  - Si aceptas tokens de varias apps a propósito: pasa la lista, `verifyToken(token, [APP_A, APP_B])`.
+  - Si verificas tokens de admin: `verifyToken(token, "gateward:platform")`, como antes.
+  - `JwtVerifier` cambia igual: pasa `audience` al constructor o a `verify()`.
+
 ### Añadido
 
+- `verifyToken` y `JwtVerifier` aceptan una lista de audiencias.
+- `JwtVerifier`: `refetchCooldownSec` (30), `fetchTimeoutSec` (5) y `staleIfErrorSec` (86400).
 - `logout({ onRevokeError })`: avisa cuando la sesión local se cerró pero el Core no pudo
   revocarla (sin red, 5xx). En React ese fallo queda en `error`.
 - `TokenStorage.lockName` (opcional): define uno si tu storage propio lo comparten varias pestañas.
 
 ### Corregido
 
+- La verificación ya no deja que tokens con un `kid` inventado disparen una petición al Core cada
+  uno: el JWKS se pide como mucho cada 30 s y las verificaciones simultáneas comparten la petición.
+- Si el Core no responde, la verificación sigue con las últimas llaves (hasta 24 h) y corta la
+  petición a los 5 s. Antes fallaba todo al vencer la cache.
+- Los ids se codifican en la ruta: uno como `../x` ya no puede cambiar el endpoint de una petición
+  con API key. `"."` y `".."` lanzan.
 - Varias pestañas que despiertan a la vez refrescan una sola vez (`navigator.locks`). Antes
   mandaban el mismo refresh token, el Core daba la sesión por comprometida y todas salían.
 - `logout()` revoca la sesión en el Core aunque el access token haya expirado. Antes la petición

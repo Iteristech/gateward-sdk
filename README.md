@@ -315,6 +315,7 @@ import { GatewardServer } from "@gateward/sdk/server";
 const gw = new GatewardServer({
   baseUrl: "https://gateward-api.iteris.tech",
   apiKey: process.env.GATEWARD_API_KEY!, // scope events:write / events:read_app
+  appId: "<APP_ID>", // audiencia que verifyToken exige
   issuer: "https://gateward-api.iteris.tech",
 });
 
@@ -332,13 +333,21 @@ await gw.updateUserMetadata("<USER_ID>", { tier: "gold" }); // shallow-merge
 const meta = await gw.getUserMetadata("<USER_ID>");
 
 // Verificación local del access token (ES256, sin llamar al Core).
-// audience = el app_id (o "gateward:platform" para tokens de admin).
-const claims = await gw.verifyToken(userAccessToken, "<APP_ID>");
+// Solo acepta tokens emitidos para tu appId.
+const claims = await gw.verifyToken(userAccessToken);
+// Otra audiencia: "gateward:platform" para tokens de admin, o una lista si atiendes varias apps.
+const any = await gw.verifyToken(userAccessToken, ["<APP_A>", "<APP_B>"]);
 ```
 
-La verificación descarga el JWKS una vez (`/.well-known/jwks.json`), lo cachea (TTL
-1h, igual que el `Cache-Control` del Core) y refetchea si aparece un `kid` desconocido
-(rotación de claves).
+Sin `appId` ni audiencia, `verifyToken` lanza: aceptaría tokens de cualquier app del Core. `issuer`
+es opcional y no se deduce de `baseUrl`; pásalo si conoces el `JWT_ISSUER` de tu Core.
+
+La verificación descarga el JWKS (`/.well-known/jwks.json`) y lo cachea 1 h, igual que el
+`Cache-Control` del Core. Un `kid` desconocido (rotación de claves) lo vuelve a pedir, como mucho
+una vez cada 30 s. Si el Core no responde, sigue con las últimas llaves hasta 24 h. Detalle en
+[`docs/ARCHITECTURE/VERIFY.md`](./docs/ARCHITECTURE/VERIFY.md).
+
+Los ids que pasas a los métodos se codifican en la ruta; `"."` y `".."` lanzan.
 
 ## Admin / control-plane
 
@@ -631,7 +640,8 @@ bloqueadores conocidos: [`docs/GUIDES/MIGRATION.md`](./docs/GUIDES/MIGRATION.md)
 
 El *por qué* detrás del ciclo de sesión (eventos, cache de `getUser`, alcance
 del token en `createFetch`, cookie marcadora, sync entre pestañas) está en
-[`docs/ARCHITECTURE/SESSION.md`](./docs/ARCHITECTURE/SESSION.md).
+[`docs/ARCHITECTURE/SESSION.md`](./docs/ARCHITECTURE/SESSION.md); el de la verificación de
+tokens, en [`docs/ARCHITECTURE/VERIFY.md`](./docs/ARCHITECTURE/VERIFY.md).
 
 ## Regenerar tipos desde el contrato
 

@@ -33,6 +33,7 @@ la superficie headless de acceso, listas y formularios. Lo de administración
 - [docs/README.md](./docs/README.md): índice y reglas de escritura
 - [docs/DEVELOPMENT.md](./docs/DEVELOPMENT.md): setup, gate, contrato, ramas, CI
 - [docs/ARCHITECTURE/SESSION.md](./docs/ARCHITECTURE/SESSION.md): diseño de sesión y refresh
+- [docs/ARCHITECTURE/VERIFY.md](./docs/ARCHITECTURE/VERIFY.md): diseño de la verificación de tokens
 - [docs/GUIDES/MIGRATION.md](./docs/GUIDES/MIGRATION.md): integración desde otros patrones de auth
 - [docs/GUIDES/RELEASING.md](./docs/GUIDES/RELEASING.md): SemVer y publicación
 - [docs/TASK_TODO.md](./docs/TASK_TODO.md): backlog. Lo cerrado va a [docs/TASK_COMPLETED/](./docs/TASK_COMPLETED/README.md)

@@ -29,6 +29,7 @@ control-plane.
 |---|---|
 | [DEVELOPMENT.md](./DEVELOPMENT.md) | Setup, gate, contrato, ramas y CI |
 | [ARCHITECTURE/SESSION.md](./ARCHITECTURE/SESSION.md) | Diseño de sesión, refresh, cookie marcadora y sync entre pestañas |
+| [ARCHITECTURE/VERIFY.md](./ARCHITECTURE/VERIFY.md) | Verificación de tokens: audiencia, issuer y cache del JWKS |
 | [GUIDES/MIGRATION.md](./GUIDES/MIGRATION.md) | Migrar una app desde otros patrones de auth |
 | [GUIDES/RELEASING.md](./GUIDES/RELEASING.md) | SemVer y publicación por tag |
 | [TASK_TODO.md](./TASK_TODO.md) | Backlog activo |

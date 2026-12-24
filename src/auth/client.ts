@@ -29,6 +29,7 @@ import {
   unsubscribe,
   type SubscribeOptions,
 } from "../core/messaging.js";
+import { route } from "../core/route.js";
 import { AuthSession, type SessionOptions } from "../core/session.js";
 import type { TokenSet } from "../core/storage.js";
 import type {
@@ -269,7 +270,7 @@ export class GatewardAuth extends AuthSession {
   /** Subscribe or unsubscribe the signed-in user. A verified account needs no
    *  confirmation email. */
   async setSubscription(list: string, subscribed: boolean): Promise<void> {
-    await this.authedRequest<unknown>("PUT", `/v1/auth/me/subscriptions/${list}`, {
+    await this.authedRequest<unknown>("PUT", route`/v1/auth/me/subscriptions/${list}`, {
       body: { subscribed },
     });
   }
@@ -371,7 +372,7 @@ export class GatewardAuth extends AuthSession {
 
   /** Revoke one of the caller's sessions by id. */
   async revokeSession(sessionId: string): Promise<void> {
-    await this.authedRequest<void>("DELETE", `/v1/sessions/${sessionId}`);
+    await this.authedRequest<void>("DELETE", route`/v1/sessions/${sessionId}`);
   }
 
   /** Sign out everywhere. Keeps the current session unless

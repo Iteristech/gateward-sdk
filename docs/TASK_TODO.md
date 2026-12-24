@@ -107,7 +107,7 @@ ciclo contra stg.
 - Onboarding: no (es una decisión de diseño). Hecho cuando: queda escrita la decisión en `docs/ARCHITECTURE/`.
 - [x] El Core ya permite asignar `app_admin`, y el SDK expone `listMembers`/`setMemberRole` (`src/core/members.ts`, `src/server.ts`; `test/members.test.ts`).
 - [x] Decisión de hecho, solo en `GUIDES/MIGRATION.md` (Patrón B): la matriz RBAC se queda en la app y el SDK solo entrega el rol (`membership_role`, `scopes`). El Patrón A manda los roles propios a `metadata.role`.
-- [ ] Escribir esa decisión en `docs/ARCHITECTURE/` (hoy solo existe `SESSION.md`) o cambiarla. La reabre el feedback de la piloto: varias apps auditadas tenían matrices casi idénticas.
+- [ ] Escribir esa decisión en `docs/ARCHITECTURE/` (hoy existen `SESSION.md` y `VERIFY.md`) o cambiarla. La reabre el feedback de la piloto: varias apps auditadas tenían matrices casi idénticas.
 - Varias apps auditadas tenían matrices RBAC casi idénticas: señal de que hay algo común, pero también de que cada una la quiere suya. Cambiarla solo con datos del primer piloto.
 
 ### STORAGE-001: Alternativa a localStorage `added: 2026-08-03`

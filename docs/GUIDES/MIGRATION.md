@@ -156,8 +156,8 @@ el JWKS del Core, sin round-trip por request:
 ```ts
 import { GatewardServer } from "@gateward/sdk/server";
 
-const gw = new GatewardServer({ baseUrl, apiKey, issuer: baseUrl });
-const claims = await gw.verifyToken(bearerToken, APP_ID);
+const gw = new GatewardServer({ baseUrl, apiKey, appId: APP_ID, issuer: baseUrl });
+const claims = await gw.verifyToken(bearerToken); // solo tokens emitidos para APP_ID
 // claims.sub = user id, claims.scopes = permisos
 ```
 
