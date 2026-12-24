@@ -217,6 +217,7 @@ app real solo cuando el flujo completo funcione contra la de test.
       pantalla de login
 - [ ] `onSessionExpired` conectado al redirect
 - [ ] Llamadas a tu API firmadas con `createFetch({ origins: [...] })`
+- [ ] `sessionError` muestra un reintento, y `?next=` pasa por `safeNext()`
 - [ ] Backend verificando el JWT con `verifyToken`
 - [ ] Rol de tu app leído de `metadata`, autorizado en el backend
 - [ ] Usuarios existentes migrados (ver abajo) y datos remapeados al `sub` nuevo

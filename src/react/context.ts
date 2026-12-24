@@ -4,8 +4,9 @@ import type { GatewardAuth } from "../auth/client.js";
 import type { GatewardUser } from "../core/types.js";
 import type { TokenSet } from "../core/storage.js";
 
-/** `loading` is the bootstrap window; treating it as signed out flashes the
- *  login screen on every reload. See docs/ARCHITECTURE/SESSION.md. */
+/** `loading` means the session is not known yet: treating it as signed out
+ *  flashes the login screen on every reload. It lasts while the server can't
+ *  be reached, see `sessionError`. Notes in docs/ARCHITECTURE/SESSION.md. */
 export type AuthStatus = "loading" | "authenticated" | "unauthenticated";
 
 export interface GatewardContextValue {
@@ -14,14 +15,20 @@ export interface GatewardContextValue {
   user: GatewardUser | null;
   status: AuthStatus;
   isAuthenticated: boolean;
-  /** Last login/register/logout failure, cleared when the next one starts. */
+  /** Last login/register/logout failure, cleared when the next one starts.
+   *  Also carries `sessionError` while there is one. */
   error: Error | null;
+  /** Why the session could not be checked (network, 5xx). It may still be
+   *  valid, so `status` stays `loading`: offer a retry with `refreshUser()`,
+   *  not the login screen. */
+  sessionError: Error | null;
   login(email: string, password: string): Promise<TokenSet>;
   register(email: string, password: string): Promise<void>;
   /** Shallow-merge the caller's own profile metadata. */
   updateProfile(metadata: Record<string, unknown>): Promise<void>;
   logout(): Promise<void>;
-  /** Re-read `/v1/auth/me` — call after your backend writes user metadata. */
+  /** Re-read `/v1/auth/me` — call after your backend writes user metadata, or
+   *  to try again after a `sessionError`. */
   refreshUser(): Promise<void>;
 }
 

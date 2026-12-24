@@ -32,6 +32,7 @@ export {
   withSessionMarker,
   type SessionMarkerOptions,
 } from "./core/session-marker.js";
+export { safeNext } from "./core/safe-next.js";
 export {
   HttpClient,
   type RequestHooks,

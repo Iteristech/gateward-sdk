@@ -4,7 +4,9 @@ import {
   SESSION_MARKER_COOKIE,
   hasSessionMarker,
 } from "./core/session-marker.js";
+import { collapseSlashes } from "./core/safe-next.js";
 
+export { safeNext } from "./core/safe-next.js";
 export {
   SESSION_MARKER_COOKIE,
   hasSessionMarker,
@@ -19,7 +21,8 @@ export interface GatewardRequest {
 }
 
 export interface MiddlewareOptions {
-  /** Paths that require a session. A prefix list, or your own predicate. */
+  /** Paths that require a session. A prefix list, or your own predicate.
+   *  {@link loginPath} is always let through, even under `"/"`. */
   protect: string[] | ((pathname: string) => boolean);
   /** Where to send a signed-out visitor (default `/login`). */
   loginPath?: string;
@@ -27,7 +30,7 @@ export interface MiddlewareOptions {
    *  so a logged-in user doesn't land back on the login screen. */
   authenticatedHome?: string;
   /** Query param carrying the originally requested path, so login can bounce
-   *  back. `false` to omit (default `"next"`). */
+   *  back (read it with {@link safeNext}). `false` to omit (default `"next"`). */
   returnTo?: string | false;
   /** Marker cookie name — must match the one the client writes. */
   cookieName?: string;
@@ -58,19 +61,25 @@ export function createGatewardMiddleware(opts: MiddlewareOptions) {
       opts.cookieName ?? SESSION_MARKER_COOKIE,
     );
 
+    const target = new URL(loginPath, url);
+    const onLogin =
+      target.origin === url.origin && isSamePath(url.pathname, target.pathname);
+
     if (authed) {
-      if (opts.authenticatedHome && isSamePath(url.pathname, loginPath)) {
+      if (opts.authenticatedHome && onLogin) {
         return redirect(new URL(opts.authenticatedHome, url), status);
       }
       return undefined;
     }
 
-    if (!isProtected(url.pathname)) return undefined;
+    if (onLogin || !isProtected(url.pathname)) return undefined;
 
-    const target = new URL(loginPath, url);
     if (returnTo) {
       // Path + query only — a full URL would allow an open redirect.
-      target.searchParams.set(returnTo, url.pathname + url.search);
+      target.searchParams.set(
+        returnTo,
+        collapseSlashes(url.pathname) + url.search,
+      );
     }
     return redirect(target, status);
   };
@@ -94,5 +103,5 @@ function prefixMatcher(prefixes: string[]): (pathname: string) => boolean {
 }
 
 function isSamePath(pathname: string, other: string): boolean {
-  return pathname === other || pathname === `${other}/`;
+  return pathname.replace(/\/+$/, "") === other.replace(/\/+$/, "");
 }

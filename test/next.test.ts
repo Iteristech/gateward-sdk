@@ -3,6 +3,7 @@ import {
   SESSION_MARKER_COOKIE,
   createGatewardMiddleware,
   hasSessionMarker,
+  safeNext,
 } from "../src/next.js";
 
 const SITE = "https://app.test";
@@ -139,5 +140,67 @@ describe("createGatewardMiddleware", () => {
   it("does not bounce off the login screen without authenticatedHome", () => {
     const custom = createGatewardMiddleware({ protect: ["/dashboard"] });
     expect(custom(req("/login", signedIn))).toBeUndefined();
+  });
+
+  it("never protects the login screen from itself", () => {
+    const all = createGatewardMiddleware({ protect: ["/"] });
+    const custom = createGatewardMiddleware({
+      protect: () => true,
+      loginPath: "/auth/sign-in?from=app",
+    });
+
+    expect(all(req("/login"))).toBeUndefined();
+    expect(all(req("/login/?next=%2Fx"))).toBeUndefined();
+    expect(all(req("/login-help"))).not.toBeUndefined();
+    expect(custom(req("/auth/sign-in"))).toBeUndefined();
+  });
+
+  it("still protects a path that matches a login hosted elsewhere", () => {
+    const mw = createGatewardMiddleware({
+      protect: ["/"],
+      loginPath: "https://id.test/login",
+    });
+
+    expect(mw(req("/login"))).not.toBeUndefined();
+  });
+
+  it.each(["//evil.com/x", "///evil.com/x", "/\\evil.com/x"])(
+    "keeps the return path of %s on this origin",
+    (path) => {
+      const all = createGatewardMiddleware({ protect: () => true });
+      const location = new URL(all(req(path))!.headers.get("location")!);
+
+      expect(location.searchParams.get("next")).toBe("/evil.com/x");
+    },
+  );
+});
+
+describe("safeNext", () => {
+  it.each([
+    ["/orders?tab=open#last", "/orders?tab=open#last"],
+    ["/", "/"],
+    ["/a//b", "/a//b"],
+  ])("follows %s", (next, expected) => {
+    expect(safeNext(next, "/home")).toBe(expected);
+  });
+
+  it.each([
+    null,
+    undefined,
+    "",
+    ["/a", "/b"],
+    "orders",
+    "https://evil.com",
+    "javascript:alert(1)",
+    "//evil.com",
+    "/\\evil.com",
+    "/\t/evil.com",
+    "//",
+  ])("falls back on %j", (next) => {
+    expect(safeNext(next, "/home")).toBe("/home");
+  });
+
+  it.each(["/x/..//evil.com", "/.//evil.com"])("does not let %s resolve off-site", (next) => {
+    expect(new URL(safeNext(next), SITE).origin).toBe(SITE);
   });
 });

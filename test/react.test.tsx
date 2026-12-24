@@ -44,7 +44,7 @@ const unauthorized: StubResponse = {
 
 /** Renders the context so assertions read off the DOM, the way an app would. */
 function Probe() {
-  const { user, status, isAuthenticated, error } = useAuth();
+  const { user, status, isAuthenticated, error, sessionError, refreshUser } = useAuth();
   return (
     <div>
       <span data-testid="status">{status}</span>
@@ -52,9 +52,13 @@ function Probe() {
       <span data-testid="email">{user?.email ?? "-"}</span>
       <span data-testid="name">{String(user?.metadata?.display_name ?? "-")}</span>
       <span data-testid="error">{error?.message ?? "-"}</span>
+      <span data-testid="session-error">{sessionError?.message ?? "-"}</span>
+      <button onClick={() => void refreshUser().catch(() => {})}>retry</button>
     </div>
   );
 }
+
+const retry = () => act(async () => screen.getByText("retry").click());
 
 function mount(auth: GatewardAuth, onSessionExpired?: () => void) {
   return render(
@@ -100,18 +104,91 @@ describe("GatewardProvider", () => {
 
   /// The dangerous case: a 500 or a network blip must not be reported as
   /// "signed out", or the app bounces a perfectly valid session to /login.
-  it("records the error when bootstrap fails for a non-401 reason", async () => {
+  it("is not signed out when the session can't be checked, and can retry", async () => {
     const { fetch } = stubFetch([
       tokenResponse(),
       { status: 500, json: { error: "boom" } },
+      { status: 503, json: { error: "still down" } },
+      meResponse(),
     ]);
     const auth = new GatewardAuth({ baseUrl: BASE, appId: APP, fetch });
     await auth.login("ana@app.com", "pw");
 
     mount(auth);
 
-    await waitFor(() => expect(text("status")).toBe("unauthenticated"));
+    await waitFor(() => expect(text("session-error")).toContain("500"));
+    expect(text("status")).toBe("loading");
     expect(text("error")).toContain("500");
+
+    await retry();
+    expect(text("status")).toBe("loading");
+    expect(text("session-error")).toContain("still down");
+
+    await retry();
+    expect(text("status")).toBe("authenticated");
+    expect(text("session-error")).toBe("-");
+    expect(text("error")).toBe("-");
+  });
+
+  it("keeps the user on screen when a later re-read fails", async () => {
+    const { fetch } = stubFetch([tokenResponse(), meResponse(), { status: 503 }]);
+    const auth = new GatewardAuth({ baseUrl: BASE, appId: APP, fetch });
+    await auth.login("ana@app.com", "pw");
+    mount(auth);
+    await waitFor(() => expect(text("status")).toBe("authenticated"));
+
+    await retry();
+
+    expect(text("status")).toBe("authenticated");
+    expect(text("email")).toBe("ana@app.com");
+    expect(text("session-error")).toBe("-");
+  });
+
+  it("stops showing the previous user when the new one can't be loaded", async () => {
+    const { fetch } = stubFetch([
+      tokenResponse(),
+      meResponse(),
+      tokenResponse(),
+      { status: 503, json: { error: "down" } },
+    ]);
+    const auth = new GatewardAuth({ baseUrl: BASE, appId: APP, fetch });
+    await auth.login("ana@app.com", "pw");
+    mount(auth);
+    await waitFor(() => expect(text("email")).toBe("ana@app.com"));
+
+    await act(async () => {
+      await auth.login("bob@app.com", "pw");
+    });
+
+    await waitFor(() => expect(text("session-error")).toContain("down"));
+    expect(text("email")).toBe("-");
+    expect(text("status")).toBe("loading");
+  });
+
+  it("ignores the previous user's answer when it arrives last", async () => {
+    let answerAna = () => {};
+    const ana = new Promise<void>((resolve) => (answerAna = resolve));
+    const { fetch: stub } = stubFetch([tokenResponse(), meResponse(), tokenResponse(), meResponse("bob@app.com")]);
+    let slow = true;
+    const fetch = (async (input: string, init?: RequestInit) => {
+      const res = await stub(input, init);
+      if (input.endsWith("/me") && slow) {
+        slow = false;
+        await ana;
+      }
+      return res;
+    }) as typeof globalThis.fetch;
+    const auth = new GatewardAuth({ baseUrl: BASE, appId: APP, fetch });
+    await auth.login("ana@app.com", "pw");
+    mount(auth);
+    await act(async () => {
+      await auth.login("bob@app.com", "pw");
+    });
+    await waitFor(() => expect(text("email")).toBe("bob@app.com"));
+
+    await act(async () => answerAna());
+
+    expect(text("email")).toBe("bob@app.com");
   });
 
   it("picks up a login that happens after mount", async () => {

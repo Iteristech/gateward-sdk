@@ -198,7 +198,8 @@ import { GatewardProvider, useAuth } from "@gateward/sdk/react";
 </GatewardProvider>;
 
 function Nav() {
-  const { user, status, isAuthenticated, login, logout, error } = useAuth();
+  const { user, status, isAuthenticated, login, logout, error, sessionError, refreshUser } = useAuth();
+  if (sessionError) return <Retry onClick={() => refreshUser().catch(() => {})} />; // sin red o 5xx: no es "sin sesión"
   if (status === "loading") return <Spinner />;      // ver nota abajo
   if (!isAuthenticated) return <LoginForm onSubmit={login} error={error} />;
   return <span>{String(user!.metadata.display_name ?? user!.email)}</span>;
@@ -213,7 +214,8 @@ que ya tienes, para compartirlo con código fuera de React).
 | `status` | `"loading"` \| `"authenticated"` \| `"unauthenticated"` |
 | `user` | `GatewardUser \| null` |
 | `isAuthenticated` | atajo de `status === "authenticated"` |
-| `error` | último fallo de `login`/`register`/`logout`; se limpia al reintentar |
+| `error` | último fallo de `login`/`register`/`logout`; se limpia al reintentar. Incluye `sessionError` |
+| `sessionError` | `Error \| null`: no se pudo comprobar la sesión (red, 5xx). `status` sigue en `loading` |
 | `login`, `register`, `logout`, `refreshUser` | acciones |
 | `auth` | el cliente, como escape hatch |
 
@@ -222,9 +224,10 @@ consulta `/v1/auth/me`. Tratar "todavía no hay user" como "no logueado" hace
 que la pantalla de login parpadee en cada reload.
 
 Un 401 en el bootstrap es el camino normal de "no hay sesión" y **no** llena
-`error`. Cualquier otro fallo (500, red) sí queda en `error` y no se disfraza
-de "deslogueado" — si no, un blip del backend te manda una sesión válida a
-`/login`.
+`error`. Cualquier otro fallo (500, red) deja `status` en `loading` y el motivo en
+`sessionError`: la sesión puede seguir siendo válida, así que no mandes al usuario a
+`/login`. Ofrece reintentar con `refreshUser()`; si no miras `sessionError`, tu app se
+queda en el spinner hasta recargar.
 
 `onSessionExpired` corre **solo** cuando el server tira la sesión (refresh
 token muerto), no en un `logout()` explícito. Es donde una app Next hace su
@@ -267,7 +270,18 @@ Devuelve `undefined` cuando el request debe seguir. `protect` acepta una lista
 de prefijos (por segmento: `/dashboard` **no** matchea `/dashboard-public`) o
 un predicado propio. Un visitante deslogueado en ruta protegida va a
 `loginPath` con `?next=<ruta original>`; uno logueado que abre el login va a
-`authenticatedHome`.
+`authenticatedHome`. `loginPath` nunca se protege, así que `protect: ["/"]` no entra en
+bucle; tus otras pantallas públicas (registro, recuperar contraseña) sí quedan protegidas
+con `"/"`: exclúyelas con un predicado.
+
+El `?next=` que llega al login lo puede escribir cualquiera en un enlace. Pásalo por
+`safeNext()` antes de navegar: devuelve la ruta si es de tu sitio, o el respaldo si no.
+
+```ts
+import { safeNext } from "@gateward/sdk"; // también en "@gateward/sdk/next"
+
+router.push(safeNext(searchParams.get("next"), "/dashboard"));
+```
 
 > ⚠ **Esto no es autenticación.** Es una optimización de render: decide si el
 > server se molesta en pintar el layout autenticado. La cookie es falsificable
