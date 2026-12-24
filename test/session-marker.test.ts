@@ -51,6 +51,12 @@ describe("withSessionMarker", () => {
     expect(await storage.get()).toBeNull();
   });
 
+  it("keeps the lock name of the storage it wraps", () => {
+    const inner = Object.assign(new MemoryStorage(), { lockName: "shared" });
+
+    expect(withSessionMarker(inner).lockName).toBe("shared");
+  });
+
   it("honors a custom cookie name", async () => {
     const storage = withSessionMarker(new MemoryStorage(), {
       name: "myapp.authed",

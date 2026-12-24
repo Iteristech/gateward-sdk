@@ -136,7 +136,7 @@ export function GatewardProvider({
   );
 
   const logout = useCallback(
-    () => run(() => client.logout()),
+    () => run(() => client.logout({ onRevokeError: setError })),
     [client, run],
   );
 

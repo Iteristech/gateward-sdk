@@ -151,6 +151,28 @@ describe("GatewardProvider", () => {
     expect(text("email")).toBe("-");
   });
 
+  it("exposes a logout the server never heard about", async () => {
+    const { fetch } = stubFetch([
+      tokenResponse(),
+      meResponse(),
+      { status: 503, json: { error: "unavailable" } },
+    ]);
+    const auth = new GatewardAuth({ baseUrl: BASE, appId: APP, fetch });
+    await auth.login("ana@app.com", "pw");
+
+    let logout = async () => {};
+    const Capture = () => {
+      logout = useAuth().logout;
+      return <Probe />;
+    };
+    render(<GatewardProvider auth={auth} children={<Capture />} />);
+    await waitFor(() => expect(text("status")).toBe("authenticated"));
+    await act(() => logout());
+
+    expect(text("status")).toBe("unauthenticated");
+    expect(text("error")).toContain("503");
+  });
+
   it("calls onSessionExpired when the server drops the session", async () => {
     const { fetch } = stubFetch([
       tokenResponse(),

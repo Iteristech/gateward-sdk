@@ -9,6 +9,24 @@ que el SDK expone es `minor`; cambiar la firma de un método existente es
 
 ## [Unreleased]
 
+### Añadido
+
+- `logout({ onRevokeError })`: avisa cuando la sesión local se cerró pero el Core no pudo
+  revocarla (sin red, 5xx). En React ese fallo queda en `error`.
+- `TokenStorage.lockName` (opcional): define uno si tu storage propio lo comparten varias pestañas.
+
+### Corregido
+
+- Varias pestañas que despiertan a la vez refrescan una sola vez (`navigator.locks`). Antes
+  mandaban el mismo refresh token, el Core daba la sesión por comprometida y todas salían.
+- `logout()` revoca la sesión en el Core aunque el access token haya expirado. Antes la petición
+  daba 401 en silencio y la sesión seguía activa.
+- Si otra pestaña entra con otro usuario se emite `signed_in`, no `token_refreshed`, y una
+  petición del usuario anterior ya no se reintenta con el token del nuevo.
+- Un refresh que termina después de cerrar sesión ya no la restaura.
+- Un dispositivo con el reloj adelantado ya no refresca en cada llamada: `expiresAt` sale de
+  `expires_in` y del reloj local.
+
 ## [0.2.0] — 2026-11-05
 
 - `GatewardServer`: `getWaitlistEntry`, `confirmWaitlistEntry` y `exportWaitlist` (CSV), y

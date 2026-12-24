@@ -7,6 +7,7 @@ import {
   type AuthStateListener,
 } from "./events.js";
 import { MemoryStorage, type TokenStorage, type TokenSet } from "./storage.js";
+import { withTabLock } from "./tab-lock.js";
 import { decodeClaims } from "../jwt/verify.js";
 import type {
   FetchLike,
@@ -25,6 +26,16 @@ export interface SessionOptions {
   syncTabs?: boolean;
 }
 
+export interface LogoutOptions {
+  /** Called after the local session is gone when the server could not be told
+   *  to end it (offline, 5xx): it stays active there until it expires. */
+  onRevokeError?: (error: Error) => void;
+}
+
+/** How long a 401 waits for the tab that won the race to store its pair, when
+ *  no lock kept both from refreshing. */
+const RACE_SETTLE_MS = 500;
+
 /** Shared token lifecycle for every authenticated client: persistence,
  *  single-flight refresh, logout, and a 401-retrying authed request.
  *  Design notes in docs/ARCHITECTURE/SESSION.md. */
@@ -37,6 +48,7 @@ export abstract class AuthSession {
   private readonly emitter = new AuthStateEmitter();
   private cachedUser: GatewardUser | null = null;
   private userInFlight: Promise<GatewardUser> | null = null;
+  private signingOut = false;
 
   private unsubscribeStorage: (() => void) | null = null;
 
@@ -56,10 +68,13 @@ export abstract class AuthSession {
   private watchOtherTabs(): void {
     this.unsubscribeStorage =
       this.storage.subscribe?.((tokens, previous) => {
-        this.cachedUser = null;
+        this.dropUser();
         if (!tokens) {
           this.emitter.emit({ event: "signed_out", tokens: null });
-        } else if (!previous) {
+        } else if (
+          !previous ||
+          claimDiffers(tokens.accessToken, previous.accessToken, "sub")
+        ) {
           this.emitter.emit({ event: "signed_in", tokens });
         } else if (tokens.refreshToken !== previous.refreshToken) {
           this.emitter.emit({ event: "token_refreshed", tokens });
@@ -73,21 +88,32 @@ export abstract class AuthSession {
     return this.emitter.subscribe(listener);
   }
 
-  /** Revoke the current session server-side and clear stored tokens. Clears
-   *  locally even if the server call fails (best-effort logout). */
-  async logout(): Promise<void> {
-    const current = await this.storage.get();
+  /** Revoke the current session server-side and clear stored tokens, renewing
+   *  an expired access token first. Always ends the local session and never
+   *  rejects because of the server: pass `onRevokeError` to hear about it. */
+  async logout(opts: LogoutOptions = {}): Promise<void> {
+    const ending = await this.storage.get();
+    let failure: unknown;
+    this.signingOut = true;
     try {
-      if (current) {
-        await this.http.request<void>("POST", "/v1/auth/logout", {
-          bearer: current.accessToken,
-        });
-      }
-    } catch {
-      // Best-effort: a failed server call still clears the local session.
+      if (ending) await this.authedRequest<void>("POST", "/v1/auth/logout");
+    } catch (err) {
+      failure = err;
     } finally {
+      this.signingOut = false;
+    }
+
+    const left = await this.storage.get();
+    if (!ending || !left || !isOtherSession(ending, left.accessToken)) {
       await this.storage.clear();
       this.forget("signed_out");
+    }
+    // Nothing left means the refresh was refused: the server had already
+    // ended the session.
+    if (failure && left) {
+      opts.onRevokeError?.(
+        failure instanceof Error ? failure : new Error(String(failure)),
+      );
     }
   }
 
@@ -97,15 +123,15 @@ export abstract class AuthSession {
     if (!opts.force && this.cachedUser) return this.cachedUser;
     if (!opts.force && this.userInFlight) return this.userInFlight;
 
-    this.userInFlight = this.authedRequest<GatewardUser>("GET", "/v1/auth/me")
-      .then((user) => {
-        this.cachedUser = user;
-        return user;
-      })
-      .finally(() => {
-        this.userInFlight = null;
-      });
-    return this.userInFlight;
+    const request = this.authedRequest<GatewardUser>("GET", "/v1/auth/me");
+    this.userInFlight = request;
+    try {
+      const user = await request;
+      if (this.userInFlight === request) this.cachedUser = user;
+      return user;
+    } finally {
+      if (this.userInFlight === request) this.userInFlight = null;
+    }
   }
 
   /** A `fetch` bound to this session, for calling your own API. Scope it with
@@ -145,22 +171,26 @@ export abstract class AuthSession {
     return this.runRefresh();
   }
 
-  /** Refresh after a 401, unless another request already rotated the token
-   *  since `usedAccessToken` was read: then the stored pair is the answer, and a
-   *  second refresh would burn the new refresh token for nothing. */
+  /** Refresh after a 401, unless the stored pair already rotated since
+   *  `usedAccessToken` was read. Rejects if another user signed in meanwhile,
+   *  so their token never replays this user's request. */
   async refreshIfStale(usedAccessToken: string): Promise<TokenSet> {
     const current = await this.storage.get();
-    if (current && current.accessToken !== usedAccessToken) return current;
-    return this.runRefresh();
+    const next =
+      current && current.accessToken !== usedAccessToken
+        ? current
+        : await this.runRefresh();
+    if (claimDiffers(usedAccessToken, next.accessToken, "sub")) {
+      throw new GatewardError("another user signed in meanwhile", 401);
+    }
+    return next;
   }
 
   /** A valid access token, refreshing first if it is missing/near expiry.
    *  Throws {@link GatewardError} (401) when there is no session. */
   async getAccessToken(): Promise<string> {
     const current = await this.storage.get();
-    if (!current) {
-      throw new GatewardError("not authenticated — log in first", 401);
-    }
+    if (!current) throw notAuthenticated();
     if (this.isExpiring(current)) {
       return (await this.runRefresh()).accessToken;
     }
@@ -186,7 +216,7 @@ export abstract class AuthSession {
     try {
       return await this.http.request<T>(method, path, { ...rest, bearer: token });
     } catch (err) {
-      if (retryOn401 && err instanceof GatewardError && err.status === 401) {
+      if (retryOn401 && isUnauthorized(err)) {
         const refreshed = await this.refreshIfStale(token);
         return this.http.request<T>(method, path, {
           ...rest,
@@ -209,15 +239,22 @@ export abstract class AuthSession {
     };
     await this.storage.set(set);
     // A login can be a different user; a refresh never is.
-    if (event !== "token_refreshed") this.cachedUser = null;
+    if (event !== "token_refreshed") this.dropUser();
     this.emitter.emit({ event, tokens: set });
     return set;
   }
 
   /** Drop every trace of the session locally and announce it. */
   private forget(event: Extract<AuthEvent, "signed_out" | "session_expired">) {
-    this.cachedUser = null;
+    this.dropUser();
     this.emitter.emit({ event, tokens: null });
+  }
+
+  /** Also disowns a request in flight, or its late answer would be cached for
+   *  whoever signed in after it. */
+  private dropUser(): void {
+    this.cachedUser = null;
+    this.userInFlight = null;
   }
 
   private isExpiring(tokens: TokenSet): boolean {
@@ -236,35 +273,70 @@ export abstract class AuthSession {
   }
 
   private async doRefresh(): Promise<TokenSet> {
+    const before = await this.storage.get();
+    if (!before) throw notAuthenticated();
+    return withTabLock(this.storage.lockName, (exclusive) =>
+      this.rotate(before, exclusive),
+    );
+  }
+
+  /** The stored pair is read again before sending, before dropping the session
+   *  and before saving: another tab may have changed it at any of those points. */
+  private async rotate(before: TokenSet, exclusive: boolean): Promise<TokenSet> {
     const current = await this.storage.get();
-    if (!current) {
-      throw new GatewardError("not authenticated — log in first", 401);
-    }
+    if (!current) throw notAuthenticated();
+    if (current.refreshToken !== before.refreshToken) return current;
+
     let tokens: TokenResponse;
     try {
       tokens = await this.http.request<TokenResponse>("POST", "/v1/auth/refresh", {
         body: { refresh_token: current.refreshToken },
       });
     } catch (err) {
+      if (!isUnauthorized(err)) throw err;
+      if (!exclusive) await new Promise((r) => setTimeout(r, RACE_SETTLE_MS));
+      const latest = await this.storage.get();
+      if (latest && latest.refreshToken !== current.refreshToken) return latest;
       // Dead refresh token: drop the session and say so, or the UI keeps
       // rendering an authenticated shell over nothing.
-      if (err instanceof GatewardError && err.status === 401) {
+      if (latest) {
         await this.storage.clear();
-        this.forget("session_expired");
+        if (!this.signingOut) this.forget("session_expired");
       }
       throw err;
     }
+
+    const latest = await this.storage.get();
+    if (!latest) throw notAuthenticated();
+    if (isOtherSession(latest, tokens.access_token)) return latest;
     return this.persist(tokens, "token_refreshed");
   }
 }
 
-/** Prefer the token's own `exp`; fall back to `expires_in` from the body. */
-function expiryOf(tokens: TokenResponse): number {
+function notAuthenticated(): GatewardError {
+  return new GatewardError("not authenticated — log in first", 401);
+}
+
+function isUnauthorized(err: unknown): boolean {
+  return err instanceof GatewardError && err.status === 401;
+}
+
+/** True only when both tokens carry the claim and the values differ. */
+function claimDiffers(a: string, b: string, claim: "sub" | "session_id"): boolean {
   try {
-    const { exp } = decodeClaims(tokens.access_token);
-    if (typeof exp === "number") return exp;
+    const [x, y] = [decodeClaims(a)[claim], decodeClaims(b)[claim]];
+    return x !== undefined && y !== undefined && x !== y;
   } catch {
-    /* not a decodable JWT — fall through */
+    return false;
   }
+}
+
+function isOtherSession(stored: TokenSet, accessToken: string): boolean {
+  return claimDiffers(stored.accessToken, accessToken, "session_id");
+}
+
+/** Counted from receipt on this device's own clock: the token's `exp` is the
+ *  server's, so a clock running fast would see every token as expired. */
+function expiryOf(tokens: TokenResponse): number {
   return Math.floor(Date.now() / 1000) + tokens.expires_in;
 }

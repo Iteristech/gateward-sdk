@@ -118,7 +118,8 @@ El mapeo a eventos de sesión usa `oldValue`/`newValue` del evento:
 |---|---|
 | algo → nada | `signed_out` |
 | nada → algo | `signed_in` |
-| refresh token distinto | `token_refreshed` |
+| `sub` distinto | `signed_in` |
+| refresh token distinto, mismo `sub` | `token_refreshed` |
 | mismo par reescrito | nada |
 
 Distinguir el refresh del login importa: si un refresh de otra pestaña emitiera
@@ -131,6 +132,47 @@ propaga es una sorpresa desagradable, no una optimización opcional.
 `withSessionMarker()` reenvía el `subscribe` del storage que envuelve — sin eso,
 envolverlo desactivaría el sync en silencio, y las dos cosas están pensadas para
 usarse juntas.
+
+## Un refresh a la vez entre pestañas
+
+El refresh token es de un solo uso: si el Core ve uno ya rotado, marca la sesión como
+comprometida. El single-flight de `AuthSession` solo cubre un cliente, y varias pestañas
+restauradas tras 15 minutos mandan el mismo token a la vez.
+
+`src/core/tab-lock.ts` toma un `navigator.locks` con el `lockName` del storage. Quien espera
+relee el par al entrar: si otra pestaña ya rotó, usa ese y no refresca. `createWebStorage()`
+define el nombre; `MemoryStorage` no lo necesita porque nadie más ve su par.
+
+Lo que el lock no cubre:
+
+- **Sin Web Locks** (`http://` sin localhost, navegadores viejos) no hay exclusión. Tras un
+  401 se esperan 500 ms y se relee el storage: si otra pestaña guardó un par nuevo, ese es el
+  bueno y la sesión no se borra. El Core sí pudo ver el token repetido.
+- **Una pestaña que no suelta el lock** (petición colgada) no bloquea a las demás: a los 10 s
+  siguen sin él.
+- **La respuesta perdida de un refresh** no se resuelve en el cliente: el par nuevo existe
+  solo en el Core. Necesita una ventana de gracia allá.
+
+El par se relee también antes de guardar. Si la sesión se cerró mientras el refresh estaba en
+vuelo, la respuesta se descarta: guardarla resucitaría la sesión. Y un reintento tras 401 se
+cancela si el `sub` guardado cambió, para no mandar la petición de un usuario con el token de otro.
+
+## `logout()` revoca con un token vigente
+
+`POST /v1/auth/logout` exige un access token válido, así que tras 15 minutos sin uso mandar el
+guardado daba 401 y la sesión seguía activa en el Core. Ahora pasa por `authedRequest`, que
+refresca primero.
+
+La sesión local se cierra siempre. Un fallo se reporta por `onRevokeError` en vez de lanzar:
+quien hace `await auth.logout()` y navega no debe quedarse a medias por un 503. Si el Core
+rechaza el refresh no hay nada que reportar, porque la sesión ya había terminado, y tampoco se
+emite `session_expired`: el usuario pidió salir.
+
+## Expiración con el reloj del dispositivo
+
+`expiresAt` se calcula al recibir el par, con `expires_in` y el reloj local. El `exp` del token
+es hora del server: con el reloj adelantado 15 minutos todo token parecía vencido y cada
+llamada refrescaba, hasta chocar con el rate limit del Core.
 
 ## Bootstrap del provider de React
 

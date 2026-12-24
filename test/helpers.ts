@@ -63,8 +63,21 @@ function seg(obj: unknown): string {
     .replace(/=+$/, "");
 }
 
-/** A structurally-valid but UNSIGNED JWT with the given `exp` (unix secs)
- *  and scopes — enough for decode-based refresh scheduling in tests. */
-export function fakeAccessToken(exp: number, scopes: string[] = []): string {
-  return `${seg({ alg: "ES256" })}.${seg({ exp, scopes })}.sig`;
+/** A structurally-valid but UNSIGNED JWT, for code that only decodes. */
+export function fakeAccessToken(
+  exp: number,
+  scopes: string[] = [],
+  claims: { sub?: string; session_id?: string } = {},
+): string {
+  return `${seg({ alg: "ES256" })}.${seg({ exp, scopes, ...claims })}.sig`;
+}
+
+/** Neither jsdom nor Node expose a usable localStorage here. */
+export function memoryArea(): Storage {
+  const map = new Map<string, string>();
+  return {
+    getItem: (k: string) => map.get(k) ?? null,
+    setItem: (k: string, v: string) => void map.set(k, v),
+    removeItem: (k: string) => void map.delete(k),
+  } as Storage;
 }

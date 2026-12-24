@@ -79,7 +79,15 @@ const sessions = await auth.listSessions();
 await auth.revokeSession(sessions[0].id);
 await auth.revokeAllSessions(); // cerrar en todos lados, menos acá
 
-await auth.logout(); // revoca en el server y limpia el storage (best-effort)
+await auth.logout(); // revoca en el server y limpia el storage
+```
+
+`logout()` renueva el access token si ya expiró, para que el Core pueda revocar la sesión.
+Siempre cierra la sesión local y no lanza si el server falla: para saber que la sesión quedó
+viva allá (sin red, 5xx), pasa `onRevokeError`. En React ese fallo llega a `error`.
+
+```ts
+await auth.logout({ onRevokeError: (err) => report(err) });
 ```
 
 `GatewardAuth` guarda el par de tokens en un `TokenStorage` pluggable
@@ -119,7 +127,7 @@ const off = auth.onAuthStateChange(({ event, tokens }) => {
 
 | Evento | Cuándo |
 |---|---|
-| `signed_in` | `login()` persistió un par nuevo |
+| `signed_in` | `login()` persistió un par nuevo, u otra pestaña entró (también con otro usuario) |
 | `token_refreshed` | el par rotó (mismo usuario) |
 | `signed_out` | `logout()` explícito |
 | `session_expired` | el refresh token murió del lado del server — la sesión local ya está borrada |
@@ -134,6 +142,12 @@ Un listener que tira error queda aislado: no rompe el pipeline de tokens.
 Con `createWebStorage()` los eventos también llegan **desde otras pestañas**:
 si el usuario cierra sesión en una, las demás se enteran. Se apaga con
 `syncTabs: false`.
+
+Las pestañas también **se turnan para refrescar** (`navigator.locks`): el refresh token
+sirve una sola vez, y dos pestañas usando el mismo matarían la sesión. En `http://` sin
+localhost el navegador no ofrece locks; ahí el SDK relee el storage antes de dar la sesión por
+muerta, pero dos refresh a la vez siguen siendo posibles. Un `TokenStorage` propio que
+compartan varias pestañas debe definir `lockName`.
 
 ### Llamar a tu propia API
 
