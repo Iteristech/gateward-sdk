@@ -138,6 +138,8 @@ export class HttpClient {
       ...(opts.signal ? { signal: opts.signal } : {}),
     };
     const idempotent = IDEMPOTENT_METHODS.has(method.toUpperCase());
+    // Called detached: browsers reject `fetch` invoked as a method.
+    const { fetchImpl } = this;
 
     for (let attempt = 0; ; attempt++) {
       this.fire(this.hooks?.onRequest, { method, path });
@@ -145,7 +147,7 @@ export class HttpClient {
       let res: Response | undefined;
       let cause: unknown;
       try {
-        res = await this.fetchImpl(url.toString(), init);
+        res = await fetchImpl(url.toString(), init);
       } catch (e) {
         cause = e;
       }

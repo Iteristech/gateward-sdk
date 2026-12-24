@@ -34,6 +34,8 @@ que el SDK expone es `minor`; cambiar la firma de un método existente es
 
 ### Corregido
 
+- `GatewardAuth` y `GatewardServer` funcionan en el navegador sin pasar `fetch`. Antes la primera
+  petición fallaba con "Illegal invocation" y se veía como un error de red.
 - El middleware de `/next` ya no redirige `loginPath` a sí mismo con `protect: ["/"]`, y el
   `?next=` de una ruta como `//evil.com/x` ya no apunta a otro sitio.
 - Una cookie marcadora que sobrevive a sus tokens se borra al leer el storage: antes el

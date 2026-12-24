@@ -101,3 +101,20 @@ describe("HttpClient retry (idempotency-aware)", () => {
     );
   });
 });
+
+describe("HttpClient in a browser", () => {
+  it("calls fetch detached, as browsers require", async () => {
+    let receiver: unknown = "not called";
+    const native = function (this: unknown) {
+      receiver = this;
+      return Promise.resolve(new Response("{}", { status: 200 }));
+    } as typeof fetch;
+    vi.stubGlobal("fetch", native);
+    try {
+      await new HttpClient({ baseUrl: "https://core.test" }).request("GET", "/x");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    expect(receiver).toBeUndefined();
+  });
+});
