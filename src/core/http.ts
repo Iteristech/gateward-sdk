@@ -114,6 +114,9 @@ export class HttpClient {
     path: string,
     opts: RequestOptions = {},
   ): Promise<{ data: T; totalCount: number | undefined }> {
+    if (DOT_SEGMENT.test(path)) {
+      throw new Error(`refusing ${method} ${path}: "." and ".." are not valid ids`);
+    }
     const url = new URL(this.baseUrl + path);
     for (const [k, v] of Object.entries(opts.query ?? {})) {
       if (v !== undefined && v !== null) url.searchParams.set(k, String(v));
@@ -236,6 +239,8 @@ export class HttpClient {
 }
 
 const IDEMPOTENT_METHODS = new Set(["GET", "HEAD", "OPTIONS", "DELETE", "PUT"]);
+/** URL parsing resolves these even percent-encoded, changing the endpoint. */
+const DOT_SEGMENT = /^[^?#]*\/(\.|%2e){1,2}(?=[/?#]|$)/i;
 const GATEWAY_STATUS = new Set([502, 503, 504]);
 
 function resolveRetry(retry: RetryOptions | boolean | undefined): ResolvedRetry {

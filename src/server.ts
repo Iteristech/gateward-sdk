@@ -61,6 +61,7 @@ import {
   type CreateMailingListInput,
   type SendNotificationInput,
 } from "./core/messaging.js";
+import { route } from "./core/route.js";
 import { JwtVerifier } from "./jwt/verify.js";
 import type {
   CreatedInvitation,
@@ -87,7 +88,8 @@ export interface GatewardServerOptions {
   baseUrl: string;
   /** Service-account API key, sent as `X-API-Key`. */
   apiKey: string;
-  /** App id, sent as `X-Gateward-App-Id` when set. */
+  /** App id, sent as `X-Gateward-App-Id` when set, and the audience
+   *  {@link GatewardServer.verifyToken} expects by default. */
   appId?: string;
   /** Observability hooks (onRequest/onResponse/onError/onRetry). */
   hooks?: RequestHooks;
@@ -95,7 +97,8 @@ export interface GatewardServerOptions {
   retry?: RetryOptions | boolean;
   /** Custom fetch (defaults to global `fetch`). */
   fetch?: FetchLike;
-  /** Expected token issuer for {@link verifyToken} (recommended). */
+  /** Expected token issuer for {@link GatewardServer.verifyToken}: the Core's
+   *  `JWT_ISSUER`. Not assumed from `baseUrl`, since they can differ. */
   issuer?: string;
 }
 
@@ -133,6 +136,7 @@ export class GatewardServer {
     this.apiKey = opts.apiKey;
     this.verifier = new JwtVerifier({
       baseUrl: opts.baseUrl,
+      ...(opts.appId ? { audience: opts.appId } : {}),
       ...(opts.issuer ? { issuer: opts.issuer } : {}),
       ...(opts.fetch ? { fetch: opts.fetch } : {}),
     });
@@ -169,7 +173,7 @@ export class GatewardServer {
   async getUserMetadata(userId: string): Promise<Record<string, unknown>> {
     const res = await this.http.request<{ metadata: Record<string, unknown> }>(
       "GET",
-      `/v1/users/${userId}/metadata`,
+      route`/v1/users/${userId}/metadata`,
       { apiKey: this.apiKey },
     );
     return res.metadata;
@@ -184,7 +188,7 @@ export class GatewardServer {
   ): Promise<Record<string, unknown>> {
     const res = await this.http.request<{ metadata: Record<string, unknown> }>(
       "PATCH",
-      `/v1/users/${userId}/metadata`,
+      route`/v1/users/${userId}/metadata`,
       { apiKey: this.apiKey, body: { metadata: patch } },
     );
     return res.metadata;
@@ -417,10 +421,13 @@ export class GatewardServer {
     return deleteSubmission(this.http, { apiKey: this.apiKey }, appId, slug, id);
   }
 
-  /** Verify a Gateward access token locally (ES256 via JWKS). Pass
-   *  `audience` (the app id) to bind the token to your app. Throws on any
-   *  invalid/expired/wrong-audience token. */
-  verifyToken(token: string, audience?: string): Promise<GatewardClaims> {
+  /** Verify a Gateward access token locally (ES256 via JWKS). It must have
+   *  been issued for `audience` (an app id, or several), by default this
+   *  client's `appId`. Throws if it wasn't, and if there is neither. */
+  verifyToken(
+    token: string,
+    audience?: string | string[],
+  ): Promise<GatewardClaims> {
     return this.verifier.verify(token, audience);
   }
 }

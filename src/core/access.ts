@@ -1,4 +1,5 @@
 import type { HttpClient, RequestOptions } from "./http.js";
+import { route } from "./route.js";
 import type {
   CreatedInvitation,
   Invitation,
@@ -72,7 +73,7 @@ export function createInvitations(
 ): Promise<CreatedInvitation[]> {
   return http.request<CreatedInvitation[]>(
     "POST",
-    `/v1/apps/${appId}/invitations`,
+    route`/v1/apps/${appId}/invitations`,
     {
       ...auth,
       body: {
@@ -92,7 +93,7 @@ export function listInvitations(
   appId: string,
   query: { status?: "pending" | "accepted" | "revoked" } = {},
 ): Promise<Invitation[]> {
-  return http.request<Invitation[]>("GET", `/v1/apps/${appId}/invitations`, {
+  return http.request<Invitation[]>("GET", route`/v1/apps/${appId}/invitations`, {
     ...auth,
     query: { status: query.status },
   });
@@ -104,7 +105,7 @@ export async function revokeInvitation(
   appId: string,
   id: string,
 ): Promise<void> {
-  await http.request<void>("DELETE", `/v1/apps/${appId}/invitations/${id}`, auth);
+  await http.request<void>("DELETE", route`/v1/apps/${appId}/invitations/${id}`, auth);
 }
 
 /** A new code and a fresh expiry; the old code stops working. */
@@ -116,7 +117,7 @@ export function resendInvitation(
 ): Promise<CreatedInvitation> {
   return http.request<CreatedInvitation>(
     "POST",
-    `/v1/apps/${appId}/invitations/${id}/resend`,
+    route`/v1/apps/${appId}/invitations/${id}/resend`,
     auth,
   );
 }
@@ -139,7 +140,7 @@ export function listWaitlist(
   appId: string,
   query: ListWaitlistQuery = {},
 ): Promise<WaitlistEntry[]> {
-  return http.request<WaitlistEntry[]>("GET", `/v1/apps/${appId}/waitlist`, {
+  return http.request<WaitlistEntry[]>("GET", route`/v1/apps/${appId}/waitlist`, {
     ...auth,
     query: {
       status: query.status,
@@ -158,7 +159,7 @@ export function getWaitlistEntry(
   appId: string,
   id: string,
 ): Promise<WaitlistEntry> {
-  return http.request<WaitlistEntry>("GET", `/v1/apps/${appId}/waitlist/${id}`, auth);
+  return http.request<WaitlistEntry>("GET", route`/v1/apps/${appId}/waitlist/${id}`, auth);
 }
 
 /** Confirms an entry on behalf of a mail service that ran its own opt-in
@@ -170,7 +171,7 @@ export function confirmWaitlistEntry(
   appId: string,
   id: string,
 ): Promise<WaitlistEntry> {
-  return http.request<WaitlistEntry>("POST", `/v1/apps/${appId}/waitlist/${id}/confirm`, auth);
+  return http.request<WaitlistEntry>("POST", route`/v1/apps/${appId}/waitlist/${id}/confirm`, auth);
 }
 
 /** The whole list as CSV text, in arrival order (up to 100000 rows, without
@@ -181,7 +182,7 @@ export function exportWaitlist(
   appId: string,
   status?: WaitlistStatus,
 ): Promise<string> {
-  return http.request<string>("GET", `/v1/apps/${appId}/waitlist/export`, {
+  return http.request<string>("GET", route`/v1/apps/${appId}/waitlist/export`, {
     ...auth,
     query: { status },
   });
@@ -194,7 +195,7 @@ export function waitlistStats(
 ): Promise<WaitlistStats> {
   return http.request<WaitlistStats>(
     "GET",
-    `/v1/apps/${appId}/waitlist/stats`,
+    route`/v1/apps/${appId}/waitlist/stats`,
     auth,
   );
 }
@@ -222,7 +223,7 @@ export async function releaseWaitlist(
 ): Promise<ReleasedEntry[]> {
   const res = await http.request<{ released: ReleasedEntry[] }>(
     "POST",
-    `/v1/apps/${appId}/waitlist/release`,
+    route`/v1/apps/${appId}/waitlist/release`,
     {
       ...auth,
       body: {
@@ -249,5 +250,5 @@ export async function deleteWaitlistEntry(
   appId: string,
   id: string,
 ): Promise<void> {
-  await http.request<void>("DELETE", `/v1/apps/${appId}/waitlist/${id}`, auth);
+  await http.request<void>("DELETE", route`/v1/apps/${appId}/waitlist/${id}`, auth);
 }
