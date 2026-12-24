@@ -11,6 +11,9 @@ que el SDK expone es `minor`; cambiar la firma de un método existente es
 
 ### Al actualizar
 
+- **React: un error de red o 5xx al cargar ya no da `status: "unauthenticated"`.** Queda en
+  `"loading"` con el motivo en `sessionError`. Muestra un reintento (`refreshUser()`) cuando
+  `sessionError` no sea `null`; si no, tu app se queda en el spinner hasta recargar.
 - **`verifyToken` exige una audiencia.** Sin el segundo argumento usa el `appId` del
   `GatewardServer`, y si tampoco hay, lanza. Antes aceptaba el token de cualquier app del Core.
   - Si llamas `verifyToken(token)`: configura `appId` en el `GatewardServer`.
@@ -20,6 +23,9 @@ que el SDK expone es `minor`; cambiar la firma de un método existente es
 
 ### Añadido
 
+- `sessionError` en `useAuth()`: por qué no se pudo comprobar la sesión. `AuthStatus` no cambia.
+- `safeNext(next, fallback)` en `@gateward/sdk` y `@gateward/sdk/next`: valida el `?next=` del
+  login antes de navegar.
 - `verifyToken` y `JwtVerifier` aceptan una lista de audiencias.
 - `JwtVerifier`: `refetchCooldownSec` (30), `fetchTimeoutSec` (5) y `staleIfErrorSec` (86400).
 - `logout({ onRevokeError })`: avisa cuando la sesión local se cerró pero el Core no pudo
@@ -28,6 +34,12 @@ que el SDK expone es `minor`; cambiar la firma de un método existente es
 
 ### Corregido
 
+- El middleware de `/next` ya no redirige `loginPath` a sí mismo con `protect: ["/"]`, y el
+  `?next=` de una ruta como `//evil.com/x` ya no apunta a otro sitio.
+- Una cookie marcadora que sobrevive a sus tokens se borra al leer el storage: antes el
+  middleware y la app se mandaban de `/login` al home sin fin.
+- El provider de React ya no muestra al usuario anterior si falla la carga del nuevo, ni si su
+  respuesta llega tarde.
 - La verificación ya no deja que tokens con un `kid` inventado disparen una petición al Core cada
   uno: el JWKS se pide como mucho cada 30 s y las verificaciones simultáneas comparten la petición.
 - Si el Core no responde, la verificación sigue con las últimas llaves (hasta 24 h) y corta la

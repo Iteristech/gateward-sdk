@@ -45,6 +45,10 @@ export function GatewardProvider({
   const [user, setUser] = useState<GatewardUser | null>(null);
   const [status, setStatus] = useState<AuthStatus>("loading");
   const [error, setError] = useState<Error | null>(null);
+  const [checkError, setCheckError] = useState<Error | null>(null);
+  // Only the latest check may write state: an older answer can be about a
+  // user who already left.
+  const check = useRef(0);
 
   // Via ref so the subscription below survives a new inline closure.
   const onExpired = useRef(onSessionExpired);
@@ -53,48 +57,44 @@ export function GatewardProvider({
   }, [onSessionExpired]);
 
   const loadUser = useCallback(
-    async (force = false) => {
-      const me = await client.getUser(force ? { force: true } : {});
-      setUser(me);
-      setStatus("authenticated");
+    async (opts: { force?: boolean; keepUser?: boolean } = {}) => {
+      const id = ++check.current;
+      setCheckError(null);
+      try {
+        const me = await client.getUser(opts.force ? { force: true } : {});
+        if (id !== check.current) return;
+        setUser(me);
+        setStatus("authenticated");
+      } catch (err) {
+        if (id === check.current) {
+          const signedOut = err instanceof GatewardError && err.isUnauthorized;
+          if (signedOut || !opts.keepUser) setUser(null);
+          if (signedOut) setStatus("unauthenticated");
+          else if (!opts.keepUser) setStatus("loading");
+          if (!signedOut) setCheckError(toError(err));
+        }
+        throw err;
+      }
     },
     [client],
   );
 
-  // A 401 here is the normal signed-out path; any other error must not
-  // masquerade as it, or a blip bounces a valid session to /login.
   useEffect(() => {
-    let cancelled = false;
     setStatus("loading");
-    client
-      .getUser()
-      .then((me) => {
-        if (cancelled) return;
-        setUser(me);
-        setStatus("authenticated");
-      })
-      .catch((err: unknown) => {
-        if (cancelled) return;
-        setUser(null);
-        setStatus("unauthenticated");
-        if (!(err instanceof GatewardError && err.status === 401)) {
-          setError(err instanceof Error ? err : new Error(String(err)));
-        }
-      });
+    loadUser().catch(ignore);
     return () => {
-      cancelled = true;
+      check.current++;
     };
-  }, [client]);
+  }, [loadUser]);
 
   useEffect(() => {
     return client.onAuthStateChange(({ event }) => {
       if (event === "signed_in") {
-        void loadUser(true).catch(() => {
-          /* surfaced by the login() call that triggered this */
-        });
+        loadUser({ force: true }).catch(ignore);
         return;
       }
       if (event === "signed_out" || event === "session_expired") {
+        check.current++;
         setUser(null);
         setStatus("unauthenticated");
         if (event === "session_expired") onExpired.current?.();
@@ -108,7 +108,7 @@ export function GatewardProvider({
     try {
       return await op();
     } catch (err) {
-      setError(err instanceof Error ? err : new Error(String(err)));
+      setError(toError(err));
       throw err;
     }
   }, []);
@@ -141,8 +141,11 @@ export function GatewardProvider({
   );
 
   const refreshUser = useCallback(async () => {
-    await loadUser(true);
+    await loadUser({ force: true, keepUser: true });
   }, [loadUser]);
+
+  // Once a user is on screen, a failed re-read is only the caller's problem.
+  const sessionError = status === "loading" ? checkError : null;
 
   const value = useMemo<GatewardContextValue>(
     () => ({
@@ -150,7 +153,8 @@ export function GatewardProvider({
       user,
       status,
       isAuthenticated: status === "authenticated",
-      error,
+      error: error ?? sessionError,
+      sessionError,
       login,
       register,
       updateProfile,
@@ -162,6 +166,7 @@ export function GatewardProvider({
       user,
       status,
       error,
+      sessionError,
       login,
       register,
       updateProfile,
@@ -176,5 +181,12 @@ export function GatewardProvider({
     </GatewardContext.Provider>
   );
 }
+
+function toError(err: unknown): Error {
+  return err instanceof Error ? err : new Error(String(err));
+}
+
+/** For checks nobody awaits: their failure is already in the state. */
+function ignore(): void {}
 
 export type { AuthEvent };

@@ -25,10 +25,20 @@ export function withSessionMarker(
   const maxAge = opts.maxAgeSec ?? 60 * 60 * 24 * 30;
   const path = opts.path ?? "/";
 
+  // A marker that outlived its tokens would loop: the middleware sends /login
+  // home, and home finds no session and goes back to /login.
+  const heal = (tokens: TokenSet | null) => {
+    if (!tokens && markerIsSet(name)) clearMarker(name, path);
+    return tokens;
+  };
+
   const wrapped: TokenStorage = {
     // Forwarded, like `subscribe`: without it tabs would refresh unlocked.
     ...(storage.lockName ? { lockName: storage.lockName } : {}),
-    get: () => storage.get(),
+    get() {
+      const stored = storage.get();
+      return stored instanceof Promise ? stored.then(heal) : heal(stored);
+    },
     async set(tokens: TokenSet) {
       await storage.set(tokens);
       writeMarker(name, maxAge, path);
@@ -54,6 +64,10 @@ export function hasSessionMarker(
   return cookieHeader
     .split(";")
     .some((part) => part.trim().startsWith(`${name}=`) && !part.trim().endsWith("="));
+}
+
+function markerIsSet(name: string): boolean {
+  return typeof document !== "undefined" && hasSessionMarker(document.cookie, name);
 }
 
 function writeMarker(name: string, maxAge: number, path: string): void {

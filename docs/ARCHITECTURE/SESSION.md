@@ -93,14 +93,20 @@ limpia su propio marcador sin que la app haga nada.
 > contiene credencial, así que falsificarla solo consigue una shell vacía — toda
 > llamada a datos sigue necesitando un token real y responde 401 sin él.
 
-Tres detalles que muerden, cada uno con test:
+Detalles que muerden, cada uno con test:
 
 - `clear()` escribe el nombre con valor vacío. Leer eso como "logueado" dejaría
   a un usuario deslogueado varado en una shell que no puede cargar nada.
 - Los prefijos de `protect` matchean por segmento: `/dashboard` protege
   `/dashboard/x` pero nunca `/dashboard-public`.
 - El `?next=` es path+query, jamás una URL absoluta, o la pantalla de login se
-  vuelve un open redirect.
+  vuelve un open redirect. Las barras iniciales se colapsan: `//evil.com/x` es una ruta en
+  el server y otro sitio al navegar. Quien lo lee usa `safeNext()`, porque el enlace lo pudo
+  escribir otro.
+- `loginPath` nunca se protege, o `protect: ["/"]` redirige el login a sí mismo.
+- Una cookie que sobrevive a sus tokens (el usuario vació el storage) hace bucle: el
+  middleware manda `/login` al home, y el home sin sesión vuelve a `/login`. Por eso leer un
+  storage vacío la borra.
 
 `@gateward/sdk/next` no importa nada de `next`: habla solo `Request`/`Response`
 estándar, así que el mismo helper sirve en Remix, SvelteKit o Hono. Se llama
@@ -182,9 +188,17 @@ mientras `/v1/auth/me` está en vuelo. Es el mismo `AuthStatus` de tres estados
 que las apps auditadas ya modelaban a mano.
 
 Un 401 en el bootstrap es el camino normal de "no hay sesión" y no llena
-`error`. Cualquier **otro** fallo (500, red) sí se registra y no se disfraza de
-"deslogueado" — si no, un blip del backend manda una sesión perfectamente válida
-a `/login`.
+`error`. Cualquier **otro** fallo (500, red) no dice nada de la sesión: `status` se
+queda en `loading` y el motivo va en `sessionError`. Marcarlo `unauthenticated`
+mandaba una sesión perfectamente válida a `/login`.
+
+No es un cuarto valor de `AuthStatus` porque rompería los `switch` exhaustivos y los
+`Record<AuthStatus, …>` de quien ya integra. `loading` es el valor honesto de los tres:
+todavía no se sabe. `refreshUser()` reintenta.
+
+Si ya hay un usuario en pantalla, que falle un `refreshUser()` no lo quita. Que falle la
+carga tras un `signed_in` sí: el usuario anterior ya no es el dueño de la sesión. Y solo la
+última consulta escribe estado, para que una respuesta tardía no pinte a quien ya salió.
 
 `onSessionExpired` corre solo cuando el server tira la sesión, nunca en un
 `logout()` explícito, así que una app que hace hard redirect ahí no navega dos
