@@ -32,3 +32,24 @@ export class GatewardError extends Error {
     return this.status === 403;
   }
 }
+
+/** The password was right and the sign-in still owes a second factor. No
+ *  session was stored. When `enrolled`, finish with `verifyMfa`; otherwise the
+ *  app demands a factor the account lacks: `enrollMfa`, then `confirmMfa`. */
+export class MfaRequiredError extends GatewardError {
+  readonly enrolled: boolean;
+  readonly #mfaToken: string;
+
+  constructor(mfaToken: string, enrolled: boolean) {
+    super("Gateward 403: mfa_required", 403, { error: "mfa_required", enrolled });
+    this.name = "MfaRequiredError";
+    this.enrolled = enrolled;
+    this.#mfaToken = mfaToken;
+  }
+
+  /** Good for 10 minutes. Keep it in memory, never in a URL. Private so error
+   *  reporters that dump an error's fields don't send it. */
+  get mfaToken(): string {
+    return this.#mfaToken;
+  }
+}

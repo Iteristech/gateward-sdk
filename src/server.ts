@@ -220,7 +220,8 @@ export class GatewardServer {
   // `waitlist:manage`), and a key only reaches its own app.
 
   /** Invite one or many addresses (up to 100, atomic). Each result carries
-   *  its `token` once; the Core mails it unless `sendEmail` is false. */
+   *  its `token` once; the Core mails it unless `sendEmail` is false. `null`
+   *  when mailed and the app shares its identity pool. */
   createInvitations(
     appId: string,
     invitations: InvitationInput[],

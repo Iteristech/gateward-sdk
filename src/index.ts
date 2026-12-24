@@ -6,6 +6,7 @@ export { GatewardAuth, type GatewardAuthOptions } from "./auth/client.js";
 // client outside this package without shipping admin surface to integrators.
 export {
   AuthSession,
+  type EnrollMfaOptions,
   type LogoutOptions,
   type SessionOptions,
 } from "./core/session.js";
@@ -18,7 +19,7 @@ export {
   createAuthedFetch,
   type AuthedFetchOptions,
 } from "./core/authed-fetch.js";
-export { GatewardError } from "./core/errors.js";
+export { GatewardError, MfaRequiredError } from "./core/errors.js";
 export {
   MemoryStorage,
   createWebStorage,
@@ -62,6 +63,9 @@ export type {
   PasswordPolicy,
   GatewardClaims,
   GatewardUser,
+  MfaEnrollment,
+  MfaPolicy,
+  MfaStatus,
   MembershipResponse,
   MembershipRole,
   TokenResponse,

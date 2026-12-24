@@ -17,6 +17,12 @@ export type SessionSummary = Schemas["SessionSummary"];
 export type MembershipRole = Schemas["MembershipRole"];
 export type PasswordPolicy = Schemas["PasswordPolicy"];
 export type AppConfig = Schemas["AppConfigResponse"];
+export type MfaPolicy = Schemas["MfaPolicy"];
+export type MfaStatus = Schemas["MfaStatusResponse"];
+/** `otpauth_uri` is what the QR code encodes; `secret` is for typing it in. */
+export type MfaEnrollment = Schemas["EnrollResponse"];
+export type MfaConfirmation = Schemas["ConfirmResponse"];
+export type SignInRefused = Schemas["SignInRefused"];
 /** `local_metadata` is arbitrary JSON in the contract; widened like
  *  {@link GatewardUser.metadata}. */
 export type MembershipResponse = Omit<
@@ -66,6 +72,9 @@ export interface GatewardClaims {
   session_id: string;
   actor_kind: ActorKind;
   scopes: string[];
+  /** How the person signed in (RFC 8176). Includes `mfa` when a second factor
+   *  was used; absent in tokens from a Core that predates it. */
+  amr?: string[];
   iss: string;
   aud: string;
   iat: number;

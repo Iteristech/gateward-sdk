@@ -20,9 +20,17 @@ que el SDK expone es `minor`; cambiar la firma de un método existente es
   - Si aceptas tokens de varias apps a propósito: pasa la lista, `verifyToken(token, [APP_A, APP_B])`.
   - Si verificas tokens de admin: `verifyToken(token, "gateward:platform")`, como antes.
   - `JwtVerifier` cambia igual: pasa `audience` al constructor o a `verify()`.
+- **Un 403 de `login()` o `register()` puede ser `MfaRequiredError`.** Compruébalo antes de mostrar
+  "verifica tu correo". Puede llegar aunque tu app no use MFA, si comparte identity pool con otra que sí.
+- **`CreatedInvitation.token` puede faltar o ser `null`** (solo tipos): el Core no lo devuelve cuando
+  mandó el correo y la app comparte su identity pool.
 
 ### Añadido
 
+- Segundo factor en `GatewardAuth` y `AuthSession`: `login()` y `register()` lanzan `MfaRequiredError`
+  (`mfaToken`, `enrolled`) y se termina con `verifyMfa`, o con `enrollMfa` y `confirmMfa`. Con sesión:
+  `getMfaStatus`, `replaceRecoveryCodes` y `disableMfa`.
+- `mfa_policy` en `getAppConfig()` y `amr` en `GatewardClaims`.
 - `sessionError` en `useAuth()`: por qué no se pudo comprobar la sesión. `AuthStatus` no cambia.
 - `safeNext(next, fallback)` en `@gateward/sdk` y `@gateward/sdk/next`: valida el `?next=` del
   login antes de navegar.
