@@ -20,14 +20,14 @@ miembros y roles, listas, notificaciones y formularios). Lo no cubierto es el co
 (ecosystems, identity pools, apps, api keys, proveedores de email, webhooks), que vive en el
 dashboard.
 
-`v0.3.0`: 232 tests en 19 archivos, 4 entries (`index`, `server`,
-`react`, `next`). Typecheck, tests y build pasaron el 2026-12-24. CI en Node 20 y 22 (runners
+`v0.3.1`: 233 tests en 19 archivos, 4 entries (`index`, `server`,
+`react`, `next`). Typecheck, tests y build pasaron el 2026-12-25. CI en Node 20 y 22 (runners
 Strongback `sbk-small`; los PRs de forks caen a `ubuntu-latest`).
 
 El demo (`gateward-sdk-demo` #2) ejercita **toda** la superficie, incluida la guarda de
 environment, el cambio de email en dos pasos y el borrado de cuenta.
 
-Distribución: cada tag, de `v0.1.0` a `v0.3.0`, tiene GitHub Release con el tarball instalable por
+Distribución: cada tag, de `v0.1.0` a `v0.3.1`, tiene GitHub Release con el tarball instalable por
 URL. Próximo paso: que la app piloto lo aplique y **publicar en npm** (DIST-001, faltan la org y
 el token). Su feedback manda sobre el resto del backlog.
 ---

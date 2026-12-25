@@ -28,7 +28,7 @@ Cada tag `vX.Y.Z` crea un GitHub Release con el tarball ya compilado. Se instala
 URL, sin clonar ni compilar:
 
 ```bash
-pnpm add https://github.com/Iteristech/gateward-sdk/releases/download/v0.3.0/gateward-sdk-0.3.0.tgz
+pnpm add https://github.com/Iteristech/gateward-sdk/releases/download/v0.3.1/gateward-sdk-0.3.1.tgz
 ```
 
 Para desarrollar el SDK junto a una app, el repo clonado al lado, como hacen el dashboard y el demo:
@@ -525,7 +525,7 @@ new GatewardServer({ baseUrl, apiKey, retry: true });
 new GatewardAuth({ baseUrl, appId, retry: { maxRetries: 3, baseDelayMs: 200 } });
 ```
 
-- **429** → reintenta en cualquier método (el server rechazó antes de procesar), respetando `Retry-After`.
+- **429** → reintenta en cualquier método (el server rechazó antes de procesar), respetando `Retry-After`. Si pide esperar más que `maxDelayMs` (2 s), no reintenta: solo gastaría el límite. Con el Core 0.5.0, `error.body.retry_after` trae los segundos.
 - **Error de red / 502·503·504** → reintenta **solo** en métodos idempotentes (GET/HEAD/OPTIONS/DELETE/PUT). **Nunca** POST/PATCH — podrían re-ejecutarse (ej. un `sendEvent` duplicado).
 - Backoff exponencial con jitter, cortable por `AbortSignal`. Desactivado por default.
 
