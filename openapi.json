@@ -2517,7 +2517,7 @@
             }
           },
           "403": {
-            "description": "Not platform admin, and no invitations:write on this app"
+            "description": "Not platform admin, and no invitations:write on this app, or an app_admin invitation without app:user_manage"
           },
           "404": {
             "description": "No pending invitation with that ID in this app"
@@ -4743,10 +4743,13 @@
             "description": "Not authenticated, or wrong password"
           },
           "403": {
-            "description": "Service accounts, or a session not scoped to an app"
+            "description": "Service accounts, a session not scoped to an app, or a blocked account"
           },
           "404": {
             "description": "No membership in the caller's app"
+          },
+          "409": {
+            "description": "The last app_admin of the app: make someone else one first"
           },
           "429": {
             "description": "Rate limited"

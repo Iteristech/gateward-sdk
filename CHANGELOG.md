@@ -29,6 +29,8 @@ Pide el Core 0.3.0 para el segundo factor; lo demás funciona también con 0.2.0
 - **`CreatedInvitation.token` puede faltar o ser `null`** (solo tipos): el Core no lo devuelve cuando
   mandó el correo y la app comparte su identity pool.
 
+- **`deleteAccount()` puede responder 409** desde el Core 0.3.0: es la última persona con `app_admin` en la app.
+
 ### Añadido
 
 - Segundo factor en `GatewardAuth` y `AuthSession`: `login()` y `register()` lanzan `MfaRequiredError`
