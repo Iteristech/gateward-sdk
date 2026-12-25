@@ -9,6 +9,10 @@ que el SDK expone es `minor`; cambiar la firma de un método existente es
 
 ## [Unreleased]
 
+### Corregido
+
+- El comentario de `register` mandaba a revisar `isAuthenticated`, que solo existe en `useAuth()`. Con el cliente solo, mira si la respuesta trae `access_token`.
+
 ## [0.3.1] — 2026-12-25
 
 ### Corregido

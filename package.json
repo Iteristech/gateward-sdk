@@ -81,6 +81,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:live": "vitest run --config vitest.live.config.ts",
     "gen:types": "openapi-typescript ./openapi.json -o ./src/generated/api.ts",
     "gen:contract": "cargo run --manifest-path ../gateward-core/Cargo.toml --bin dump_openapi > ./openapi.json && pnpm gen:types",
     "prepublishOnly": "pnpm typecheck && pnpm test && pnpm build"

@@ -24,6 +24,18 @@ pnpm build
 CI lo corre en Node 20 y 22. Un PR no se mergea en rojo. `pnpm dev` y `pnpm test:watch`
 son para iterar, no cuentan como gate.
 
+## Contra un Core real
+
+`pnpm test` usa stubs. `pnpm test:live` ejercita el ciclo completo contra un Core en esta máquina: registro con y sin
+verificación, login, refresh, logout, reset, segundo factor y verificación del token en un backend. Recibe los correos
+él mismo. No corre en CI y se niega a apuntar a otro host, porque crea apps y usuarios.
+
+```bash
+GATEWARD_CORE_URL=http://localhost:8080 GATEWARD_DEV_ADMIN_PASSWORD=... pnpm test:live
+```
+
+El Core necesita `SECRETS_ENCRYPTION_KEY` para el segundo factor. Correrlo antes de cada release.
+
 ## Contrato con el Core
 
 `openapi.json` es el contrato y `src/generated/api.ts` sale de él. El SDK envuelve solo
