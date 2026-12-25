@@ -45,6 +45,7 @@ export {
   JwtVerifier,
   decodeClaims,
   type VerifyOptions,
+  type VerifyTokenOptions,
 } from "./jwt/verify.js";
 export {
   checkPassword,

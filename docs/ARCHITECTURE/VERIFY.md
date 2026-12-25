@@ -26,6 +26,15 @@ Tampoco cierra un hueco como el de la audiencia. Las llaves se bajan de `baseUrl
 que verifica ya fue firmado por ese Core. Pasar `issuer` sirve si dos ambientes comparten llaves, y
 se recomienda cuando conoces el valor.
 
+## `requireMfa` falla cerrado
+
+`{ requireMfa: true }` exige `mfa` en `amr`. Un token sin `amr` (de un Core anterior), con la lista vacía
+o con algo que no es una lista se rechaza: no saber cómo entró alguien cuenta como que no usó el factor.
+
+El error es el mismo tipo que el de `aud`, con `claim: "amr"`. Así un backend distingue "falta el segundo
+factor" (403) de "token inválido" (401). Se comprueba después de la firma y la audiencia, para no decir
+nada de un token ajeno.
+
 ## Cuándo se pide el JWKS
 
 `JwksCache` (`src/jwt/jwks.ts`) decide. El `kid` de un token lo escribe quien lo manda, así que no

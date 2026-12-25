@@ -174,6 +174,25 @@ quien hace `await auth.logout()` y navega no debe quedarse a medias por un 503. 
 rechaza el refresh no hay nada que reportar, porque la sesión ya había terminado, y tampoco se
 emite `session_expired`: el usuario pidió salir.
 
+## Segundo factor
+
+`login()` lanza `MfaRequiredError` en vez de devolver un resultado distinto. Quien ya integra espera un
+`TokenSet` o un error, y así una app que no conoce el factor falla a la vista en lugar de seguir sin sesión.
+
+- **Los métodos viven en `AuthSession`**, no en `GatewardAuth`: el login de un cliente propio (un panel
+  de administración) también puede pedir el factor. `HttpClient` crea el error, así que sirve para cualquier endpoint.
+- **`verifyMfa` y `confirmMfa` guardan los tokens con `persist()`**, igual que `login()`: mismo storage,
+  misma cookie marcadora, mismo `signed_in`.
+- **`mfaToken` no es un campo enumerable del error, ni está en `body`.** Con `enrolled: false` alcanza
+  para activar el factor y entrar, y los reportes de errores suelen volcar los campos.
+- **`confirmMfa` con sesión renueva el token**, porque `amr` solo cambia al refrescar. Si esa renovación
+  falla se ignora: los códigos de recuperación no se vuelven a mostrar y perderlos es peor.
+
+En React, el reto se quita cuando ya se sabe quién entró, no al recibir los tokens: entre los dos momentos
+la app mostraría otra vez la contraseña. `recoveryCodes` vive en el provider porque al confirmar ya hay
+sesión y la pantalla de login se desmonta. Sobrevive a `session_expired`, pero no a `signed_out`: quien
+sale puede dejarle el equipo a otra persona.
+
 ## Expiración con el reloj del dispositivo
 
 `expiresAt` se calcula al recibir el par, con `expires_in` y el reloj local. El `exp` del token

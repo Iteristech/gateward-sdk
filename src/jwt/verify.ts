@@ -1,4 +1,4 @@
-import { jwtVerify, decodeJwt } from "jose";
+import { decodeJwt, errors, jwtVerify } from "jose";
 import type { FetchLike, GatewardClaims } from "../core/types.js";
 import { JwksCache, type KeySet } from "./jwks.js";
 
@@ -29,6 +29,14 @@ export interface VerifyOptions {
   staleIfErrorSec?: number;
   /** Custom fetch for the JWKS request (tests, non-global-fetch runtimes). */
   fetch?: FetchLike;
+}
+
+export interface VerifyTokenOptions {
+  /** Same as passing the audience directly. */
+  audience?: string | string[];
+  /** Only accept a session that used a second factor (`mfa` in `amr`). A token
+   *  without `amr` is rejected too. The error thrown has `claim: "amr"`. */
+  requireMfa?: boolean;
 }
 
 /** Reusable local ES256 verifier over a cached JWKS. Any {@link FetchLike}
@@ -62,8 +70,9 @@ export class JwtVerifier {
    *  neither `audience` nor the constructor default says who the token is for. */
   async verify(
     token: string,
-    audience?: string | string[],
+    expect: string | string[] | VerifyTokenOptions = {},
   ): Promise<GatewardClaims> {
+    const { audience, requireMfa } = asOptions(expect);
     const expected = audience?.length ? audience : this.audience;
     if (!expected?.length) {
       throw new Error(
@@ -71,13 +80,29 @@ export class JwtVerifier {
           "Without it a token issued for any other app would be accepted",
       );
     }
+    const claims = await this.verifyRotating(token, expected);
+    if (requireMfa && !usedSecondFactor(claims)) {
+      throw new errors.JWTClaimValidationFailed(
+        "a second factor is required",
+        { ...claims },
+        "amr",
+        "check_failed",
+      );
+    }
+    return claims;
+  }
+
+  private async verifyRotating(
+    token: string,
+    audience: string | string[],
+  ): Promise<GatewardClaims> {
     const keySet = await this.jwks.get();
     try {
-      return await this.verifyWith(token, expected, keySet);
+      return await this.verifyWith(token, audience, keySet);
     } catch (err) {
       const rotated = isUnknownKey(err) && (await this.jwks.newerThan(keySet));
       if (!rotated) throw err;
-      return this.verifyWith(token, expected, rotated);
+      return this.verifyWith(token, audience, rotated);
     }
   }
 
@@ -100,6 +125,19 @@ export class JwtVerifier {
  *  Used internally to read `exp` for refresh scheduling. */
 export function decodeClaims(token: string): GatewardClaims {
   return decodeJwt(token) as unknown as GatewardClaims;
+}
+
+function asOptions(
+  expect: string | string[] | VerifyTokenOptions,
+): VerifyTokenOptions {
+  return typeof expect === "string" || Array.isArray(expect)
+    ? { audience: expect }
+    : expect;
+}
+
+/** `amr` is checked as a list: on a string, `includes` matches substrings. */
+function usedSecondFactor({ amr }: GatewardClaims): boolean {
+  return Array.isArray(amr) && amr.includes("mfa");
 }
 
 function isUnknownKey(err: unknown): boolean {

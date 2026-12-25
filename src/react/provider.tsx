@@ -8,7 +8,7 @@ import {
 } from "react";
 
 import { GatewardAuth, type GatewardAuthOptions } from "../auth/client.js";
-import { GatewardError } from "../core/errors.js";
+import { GatewardError, MfaRequiredError } from "../core/errors.js";
 import type { AuthEvent } from "../core/events.js";
 import type { TokenSet } from "../core/storage.js";
 import type { GatewardUser } from "../core/types.js";
@@ -16,6 +16,7 @@ import {
   GatewardContext,
   type AuthStatus,
   type GatewardContextValue,
+  type MfaChallenge,
 } from "./context.js";
 
 export interface GatewardProviderProps {
@@ -46,6 +47,8 @@ export function GatewardProvider({
   const [status, setStatus] = useState<AuthStatus>("loading");
   const [error, setError] = useState<Error | null>(null);
   const [checkError, setCheckError] = useState<Error | null>(null);
+  const [mfaChallenge, setMfaChallenge] = useState<MfaChallenge | null>(null);
+  const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null);
   // Only the latest check may write state: an older answer can be about a
   // user who already left.
   const check = useRef(0);
@@ -90,9 +93,13 @@ export function GatewardProvider({
   useEffect(() => {
     return client.onAuthStateChange(({ event }) => {
       if (event === "signed_in") {
-        loadUser({ force: true }).catch(ignore);
+        // Not before the user is known: the password form would flash.
+        loadUser({ force: true })
+          .catch(ignore)
+          .finally(() => setMfaChallenge(null));
         return;
       }
+      if (event === "signed_out") setRecoveryCodes(null);
       if (event === "signed_out" || event === "session_expired") {
         check.current++;
         setUser(null);
@@ -108,25 +115,79 @@ export function GatewardProvider({
     try {
       return await op();
     } catch (err) {
-      setError(toError(err));
+      if (err instanceof MfaRequiredError) {
+        setMfaChallenge({ mfaToken: err.mfaToken, enrolled: err.enrolled });
+      } else {
+        setError(toError(err));
+      }
       throw err;
     }
   }, []);
 
+  const signIn = useCallback(
+    <T,>(op: () => Promise<T>): Promise<T> => {
+      setMfaChallenge(null);
+      setRecoveryCodes(null);
+      return run(op);
+    },
+    [run],
+  );
+
   const login = useCallback(
     (email: string, password: string): Promise<TokenSet> =>
-      run(() => client.login(email, password)),
-    [client, run],
+      signIn(() => client.login(email, password)),
+    [client, signIn],
   );
 
   const register = useCallback(
     async (email: string, password: string): Promise<void> => {
       // Only signs in when the app skips email verification; the signed_in
       // subscription below then loads the user.
-      await run(() => client.register(email, password));
+      await signIn(() => client.register(email, password));
     },
-    [client, run],
+    [client, signIn],
   );
+
+  const answerMfa = useCallback(
+    async <T,>(op: (mfaToken: string) => Promise<T>): Promise<T> => {
+      if (!mfaChallenge) throw new Error("no sign-in is waiting for a second factor");
+      try {
+        return await run(() => op(mfaChallenge.mfaToken));
+      } catch (err) {
+        if (err instanceof GatewardError && err.isUnauthorized) {
+          setMfaChallenge((now) => (now === mfaChallenge ? null : now));
+        }
+        throw err;
+      }
+    },
+    [mfaChallenge, run],
+  );
+
+  const verifyMfa = useCallback(
+    (code: string) => answerMfa((token) => client.verifyMfa(token, code)),
+    [client, answerMfa],
+  );
+
+  const enrollMfa = useCallback(
+    () => answerMfa((mfaToken) => client.enrollMfa({ mfaToken })),
+    [client, answerMfa],
+  );
+
+  const confirmMfa = useCallback(
+    async (code: string): Promise<string[]> => {
+      const codes = await answerMfa((mfaToken) => client.confirmMfa(code, { mfaToken }));
+      setRecoveryCodes(codes);
+      return codes;
+    },
+    [client, answerMfa],
+  );
+
+  const cancelMfa = useCallback(() => {
+    setError(null);
+    setMfaChallenge(null);
+  }, []);
+
+  const dismissRecoveryCodes = useCallback(() => setRecoveryCodes(null), []);
 
   const updateProfile = useCallback(
     async (metadata: Record<string, unknown>): Promise<void> => {
@@ -157,6 +218,13 @@ export function GatewardProvider({
       sessionError,
       login,
       register,
+      mfaChallenge,
+      verifyMfa,
+      enrollMfa,
+      confirmMfa,
+      cancelMfa,
+      recoveryCodes,
+      dismissRecoveryCodes,
       updateProfile,
       logout,
       refreshUser,
@@ -169,6 +237,13 @@ export function GatewardProvider({
       sessionError,
       login,
       register,
+      mfaChallenge,
+      verifyMfa,
+      enrollMfa,
+      confirmMfa,
+      cancelMfa,
+      recoveryCodes,
+      dismissRecoveryCodes,
       updateProfile,
       logout,
       refreshUser,
