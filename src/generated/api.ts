@@ -1369,6 +1369,61 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/auth/passkeys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** PASSKEY-003: the caller's own passkeys. */
+        get: operations["list_passkeys"];
+        put?: never;
+        /** PASSKEY-003: keeps the passkey the browser just created. */
+        post: operations["add_passkey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/passkeys/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * PASSKEY-003: asks for what a stolen session does not have, since a passkey
+         *     signs in on its own.
+         */
+        post: operations["start_adding_passkey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/passkeys/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** PASSKEY-003: that device stops signing in, and every other session ends. */
+        delete: operations["remove_passkey"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/auth/platform-login": {
         parameters: {
             query?: never;
@@ -1384,6 +1439,43 @@ export interface paths {
          *     than the app-scoped /v1/auth/login (CORE-001).
          */
         post: operations["platform_login"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/platform-login/passkey": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * PASSKEY-003: signs a platform admin in. It counts as a second factor: the
+         *     device was in hand and it checked who held it.
+         */
+        post: operations["platform_login_passkey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/platform-login/passkey/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** PASSKEY-003: a challenge for the panel's sign-in page. */
+        post: operations["platform_login_passkey_start"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1814,6 +1906,11 @@ export interface components {
         };
         /** @enum {string} */
         ActorKind: "human" | "service_account" | "agent";
+        AddPasskeyRequest: {
+            /** @description From the authenticator app or a recovery code, when two-factor is on. */
+            code?: string | null;
+            password?: string | null;
+        };
         AdminSessionSummary: {
             /** Format: uuid */
             app_id?: string | null;
@@ -2551,6 +2648,16 @@ export interface components {
             /** @description `subscribed` | `pending` | `unsubscribed` | `none`. */
             status: string;
         };
+        NewPasskeyRequest: {
+            /** @description What `PublicKeyCredential.toJSON()` returns. */
+            credential: Record<string, never>;
+            /** @description What the person calls it, such as the device it lives in. */
+            name: string;
+        };
+        NewPasskeyResponse: {
+            /** Format: uuid */
+            id: string;
+        };
         NotificationResponse: {
             /** Format: uuid */
             app_id: string;
@@ -2591,6 +2698,31 @@ export interface components {
             limit?: number | null;
             /** Format: int64 */
             offset?: number | null;
+        };
+        PasskeyChallengeResponse: {
+            /** @description `PublicKeyCredentialRequestOptionsJSON` for the browser. */
+            options: Record<string, never>;
+            /** @description Goes back with the answer. Good once, for 5 minutes. */
+            token: string;
+        };
+        PasskeyResponse: {
+            /** Format: date-time */
+            created_at: string;
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            last_used_at?: string | null;
+            name: string;
+        };
+        PasskeySignInRequest: {
+            /** @description What `PublicKeyCredential.toJSON()` returns. */
+            credential: Record<string, never>;
+            token: string;
+        };
+        PasskeysResponse: {
+            /** @description False when the Core has no `DASHBOARD_URL` to tie them to. */
+            available: boolean;
+            passkeys: components["schemas"]["PasskeyResponse"][];
         };
         /**
          * @description APP-POLICY-001: per-app password rules, stored as `apps.password_policy`.
@@ -7351,6 +7483,179 @@ export interface operations {
             };
         };
     };
+    list_passkeys: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Oldest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasskeysResponse"];
+                };
+            };
+            /** @description Not platform admin */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    add_passkey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewPasskeyRequest"];
+            };
+        };
+        responses: {
+            /** @description Added; the owner is told by email */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewPasskeyResponse"];
+                };
+            };
+            /** @description Not accepted, or more than 5 minutes went by */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The session or the password changed since `start` */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not platform admin */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Already registered, or too many */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    start_adding_passkey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddPasskeyRequest"];
+            };
+        };
+        responses: {
+            /** @description `PublicKeyCredentialCreationOptionsJSON` for the browser, good for 5 minutes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            /** @description Wrong code, or the Core has no DASHBOARD_URL */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Wrong password */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not platform admin */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many passkeys */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    remove_passkey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Passkey ID */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed; the owner is told by email */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not platform admin */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not one of the caller's */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     platform_login: {
         parameters: {
             query?: never;
@@ -7388,6 +7693,78 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["SignInRefused"];
                 };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    platform_login_passkey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasskeySignInRequest"];
+            };
+        };
+        responses: {
+            /** @description Signed in */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TokenResponse"];
+                };
+            };
+            /** @description Unknown passkey, used or expired challenge, or no longer an admin */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    platform_login_passkey_start: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Challenge */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasskeyChallengeResponse"];
+                };
+            };
+            /** @description The Core has no DASHBOARD_URL */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Rate limited */
             429: {
@@ -8108,7 +8485,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Unsubscribed (repeating it is harmless) */
+            /** @description Unsubscribed (repeating it is harmless). A browser gets a page */
             200: {
                 headers: {
                     [name: string]: unknown;

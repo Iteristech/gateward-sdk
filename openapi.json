@@ -6,7 +6,7 @@
     "license": {
       "name": "Proprietary"
     },
-    "version": "0.6.0"
+    "version": "0.8.0"
   },
   "paths": {
     "/.well-known/jwks.json": {
@@ -5494,6 +5494,169 @@
         ]
       }
     },
+    "/v1/auth/passkeys": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "PASSKEY-003: the caller's own passkeys.",
+        "operationId": "list_passkeys",
+        "responses": {
+          "200": {
+            "description": "Oldest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasskeysResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not platform admin"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "PASSKEY-003: keeps the passkey the browser just created.",
+        "operationId": "add_passkey",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewPasskeyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Added; the owner is told by email",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewPasskeyResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not accepted, or more than 5 minutes went by"
+          },
+          "401": {
+            "description": "The session or the password changed since `start`"
+          },
+          "403": {
+            "description": "Not platform admin"
+          },
+          "409": {
+            "description": "Already registered, or too many"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/auth/passkeys/start": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "PASSKEY-003: asks for what a stolen session does not have, since a passkey\nsigns in on its own.",
+        "operationId": "start_adding_passkey",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddPasskeyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "`PublicKeyCredentialCreationOptionsJSON` for the browser, good for 5 minutes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Wrong code, or the Core has no DASHBOARD_URL"
+          },
+          "401": {
+            "description": "Wrong password"
+          },
+          "403": {
+            "description": "Not platform admin"
+          },
+          "409": {
+            "description": "Too many passkeys"
+          },
+          "429": {
+            "description": "Rate limited"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/auth/passkeys/{id}": {
+      "delete": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "PASSKEY-003: that device stops signing in, and every other session ends.",
+        "operationId": "remove_passkey",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Passkey ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Removed; the owner is told by email"
+          },
+          "403": {
+            "description": "Not platform admin"
+          },
+          "404": {
+            "description": "Not one of the caller's"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/v1/auth/platform-login": {
       "post": {
         "tags": [
@@ -5534,6 +5697,76 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Rate limited"
+          }
+        },
+        "security": [
+          {}
+        ]
+      }
+    },
+    "/v1/auth/platform-login/passkey": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "PASSKEY-003: signs a platform admin in. It counts as a second factor: the\ndevice was in hand and it checked who held it.",
+        "operationId": "platform_login_passkey",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasskeySignInRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unknown passkey, used or expired challenge, or no longer an admin"
+          },
+          "429": {
+            "description": "Rate limited"
+          }
+        },
+        "security": [
+          {}
+        ]
+      }
+    },
+    "/v1/auth/platform-login/passkey/start": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "PASSKEY-003: a challenge for the panel's sign-in page.",
+        "operationId": "platform_login_passkey_start",
+        "responses": {
+          "200": {
+            "description": "Challenge",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasskeyChallengeResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The Core has no DASHBOARD_URL"
           },
           "429": {
             "description": "Rate limited"
@@ -6432,7 +6665,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Unsubscribed (repeating it is harmless)",
+            "description": "Unsubscribed (repeating it is harmless). A browser gets a page",
             "content": {
               "application/json": {
                 "schema": {
@@ -6888,6 +7121,24 @@
           "service_account",
           "agent"
         ]
+      },
+      "AddPasskeyRequest": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "From the authenticator app or a recovery code, when two-factor is on."
+          },
+          "password": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
       },
       "AdminSessionSummary": {
         "type": "object",
@@ -9147,6 +9398,35 @@
           }
         }
       },
+      "NewPasskeyRequest": {
+        "type": "object",
+        "required": [
+          "name",
+          "credential"
+        ],
+        "properties": {
+          "credential": {
+            "type": "object",
+            "description": "What `PublicKeyCredential.toJSON()` returns."
+          },
+          "name": {
+            "type": "string",
+            "description": "What the person calls it, such as the device it lives in."
+          }
+        }
+      },
+      "NewPasskeyResponse": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
       "NotificationResponse": {
         "type": "object",
         "required": [
@@ -9284,6 +9564,86 @@
               "null"
             ],
             "format": "int64"
+          }
+        }
+      },
+      "PasskeyChallengeResponse": {
+        "type": "object",
+        "required": [
+          "token",
+          "options"
+        ],
+        "properties": {
+          "options": {
+            "type": "object",
+            "description": "`PublicKeyCredentialRequestOptionsJSON` for the browser."
+          },
+          "token": {
+            "type": "string",
+            "description": "Goes back with the answer. Good once, for 5 minutes."
+          }
+        }
+      },
+      "PasskeyResponse": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "created_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "last_used_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "PasskeySignInRequest": {
+        "type": "object",
+        "required": [
+          "token",
+          "credential"
+        ],
+        "properties": {
+          "credential": {
+            "type": "object",
+            "description": "What `PublicKeyCredential.toJSON()` returns."
+          },
+          "token": {
+            "type": "string"
+          }
+        }
+      },
+      "PasskeysResponse": {
+        "type": "object",
+        "required": [
+          "available",
+          "passkeys"
+        ],
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "description": "False when the Core has no `DASHBOARD_URL` to tie them to."
+          },
+          "passkeys": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PasskeyResponse"
+            }
           }
         }
       },
