@@ -4887,7 +4887,7 @@ export interface operations {
                     "application/json": components["schemas"]["CreatedInvitationResponse"];
                 };
             };
-            /** @description Not platform admin, and no invitations:write on this app */
+            /** @description Not platform admin, and no invitations:write on this app, or an app_admin invitation without app:user_manage */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -6515,7 +6515,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Service accounts, or a session not scoped to an app */
+            /** @description Service accounts, a session not scoped to an app, or a blocked account */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -6524,6 +6524,13 @@ export interface operations {
             };
             /** @description No membership in the caller's app */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The last app_admin of the app: make someone else one first */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

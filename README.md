@@ -623,14 +623,15 @@ Tres cosas que conviene reflejar en la UI:
 
 - **`changeEmail` no dice si la dirección ya está ocupada.** Responde igual que
   si estuviera libre (anti-enumeración), así que un typo que cae en el correo de
-  otro se ve como éxito. Decile al usuario que el cambio solo aplica cuando
+  otro se ve como éxito. Dile al usuario que el cambio solo aplica cuando
   confirme **desde esa bandeja**.
 - **Confirmar el cambio revoca todas las sesiones del pool.** El SDK lo trata
   como logout y limpia la sesión local: manda al usuario a login con el email
   nuevo.
 - **`deleteAccount` es por app.** Darse de baja de una no lo borra de las otras
   del ecosistema; la identidad se anonimiza recién cuando no le queda ninguna
-  membership.
+  membership. Responde 409 a quien es el único `app_admin` de la app, que antes
+  tiene que nombrar a otra persona, y 403 a una cuenta bloqueada.
 
 Las tres piden el password si la cuenta tiene uno — un access token robado no
 alcanza para una acción irreversible. Por eso mismo el SDK **no reintenta** un
