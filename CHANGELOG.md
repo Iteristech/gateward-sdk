@@ -9,6 +9,75 @@ que el SDK expone es `minor`; cambiar la firma de un método existente es
 
 ## [Unreleased]
 
+## [0.3.0] — 2026-12-24
+
+Pide el Core 0.3.0 para el segundo factor; lo demás funciona también con 0.2.0.
+
+### Al actualizar
+
+- **React: un error de red o 5xx al cargar ya no da `status: "unauthenticated"`.** Queda en
+  `"loading"` con el motivo en `sessionError`. Muestra un reintento (`refreshUser()`) cuando
+  `sessionError` no sea `null`; si no, tu app se queda en el spinner hasta recargar.
+- **`verifyToken` exige una audiencia.** Sin el segundo argumento usa el `appId` del
+  `GatewardServer`, y si tampoco hay, lanza. Antes aceptaba el token de cualquier app del Core.
+  - Si llamas `verifyToken(token)`: configura `appId` en el `GatewardServer`.
+  - Si aceptas tokens de varias apps a propósito: pasa la lista, `verifyToken(token, [APP_A, APP_B])`.
+  - Si verificas tokens de admin: `verifyToken(token, "gateward:platform")`, como antes.
+  - `JwtVerifier` cambia igual: pasa `audience` al constructor o a `verify()`.
+- **Un 403 de `login()` o `register()` puede ser `MfaRequiredError`.** Compruébalo antes de mostrar
+  "verifica tu correo". Puede llegar aunque tu app no use MFA, si comparte identity pool con otra que sí.
+- **`CreatedInvitation.token` puede faltar o ser `null`** (solo tipos): el Core no lo devuelve cuando
+  mandó el correo y la app comparte su identity pool.
+
+- **`deleteAccount()` puede responder 409** desde el Core 0.3.0: es la última persona con `app_admin` en la app.
+
+### Añadido
+
+- Segundo factor en `GatewardAuth` y `AuthSession`: `login()` y `register()` lanzan `MfaRequiredError`
+  (`mfaToken`, `enrolled`) y se termina con `verifyMfa`, o con `enrollMfa` y `confirmMfa`. Con sesión:
+  `getMfaStatus`, `replaceRecoveryCodes` y `disableMfa`.
+- Segundo factor en React: `useAuth()` trae `mfaChallenge`, `verifyMfa`, `enrollMfa`, `confirmMfa`,
+  `cancelMfa`, `recoveryCodes` y `dismissRecoveryCodes`.
+- `verifyToken(token, { requireMfa: true })` y `JwtVerifier.verify` rechazan una sesión sin segundo
+  factor, también si el token no trae `amr`. El segundo argumento acepta `{ audience, requireMfa }`.
+- `mfa_policy` en `getAppConfig()` y `amr` en `GatewardClaims`.
+- `sessionError` en `useAuth()`: por qué no se pudo comprobar la sesión. `AuthStatus` no cambia.
+- `safeNext(next, fallback)` en `@gateward/sdk` y `@gateward/sdk/next`: valida el `?next=` del
+  login antes de navegar.
+- `verifyToken` y `JwtVerifier` aceptan una lista de audiencias.
+- `JwtVerifier`: `refetchCooldownSec` (30), `fetchTimeoutSec` (5) y `staleIfErrorSec` (86400).
+- `logout({ onRevokeError })`: avisa cuando la sesión local se cerró pero el Core no pudo
+  revocarla (sin red, 5xx). En React ese fallo queda en `error`.
+- `TokenStorage.lockName` (opcional): define uno si tu storage propio lo comparten varias pestañas.
+
+### Corregido
+
+- Con `require()`, `err instanceof GatewardError` ya reconoce un error de `/server` o `/react`: cada entrada
+  trae su copia de la clase y antes daba `false`. TypeScript en CommonJS ya recibe los tipos `.d.cts`.
+- `GatewardAuth` y `GatewardServer` funcionan en el navegador sin pasar `fetch`. Antes la primera
+  petición fallaba con "Illegal invocation" y se veía como un error de red.
+- El middleware de `/next` ya no redirige `loginPath` a sí mismo con `protect: ["/"]`, y el
+  `?next=` de una ruta como `//evil.com/x` ya no apunta a otro sitio.
+- Una cookie marcadora que sobrevive a sus tokens se borra al leer el storage: antes el
+  middleware y la app se mandaban de `/login` al home sin fin.
+- El provider de React ya no muestra al usuario anterior si falla la carga del nuevo, ni si su
+  respuesta llega tarde.
+- La verificación ya no deja que tokens con un `kid` inventado disparen una petición al Core cada
+  uno: el JWKS se pide como mucho cada 30 s y las verificaciones simultáneas comparten la petición.
+- Si el Core no responde, la verificación sigue con las últimas llaves (hasta 24 h) y corta la
+  petición a los 5 s. Antes fallaba todo al vencer la cache.
+- Los ids se codifican en la ruta: uno como `../x` ya no puede cambiar el endpoint de una petición
+  con API key. `"."` y `".."` lanzan.
+- Varias pestañas que despiertan a la vez refrescan una sola vez (`navigator.locks`). Antes
+  mandaban el mismo refresh token, el Core daba la sesión por comprometida y todas salían.
+- `logout()` revoca la sesión en el Core aunque el access token haya expirado. Antes la petición
+  daba 401 en silencio y la sesión seguía activa.
+- Si otra pestaña entra con otro usuario se emite `signed_in`, no `token_refreshed`, y una
+  petición del usuario anterior ya no se reintenta con el token del nuevo.
+- Un refresh que termina después de cerrar sesión ya no la restaura.
+- Un dispositivo con el reloj adelantado ya no refresca en cada llamada: `expiresAt` sale de
+  `expires_in` y del reloj local.
+
 ## [0.2.0] — 2026-11-05
 
 - `GatewardServer`: `getWaitlistEntry`, `confirmWaitlistEntry` y `exportWaitlist` (CSV), y

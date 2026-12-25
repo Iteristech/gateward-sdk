@@ -6,7 +6,7 @@
     "license": {
       "name": "Proprietary"
     },
-    "version": "0.1.0"
+    "version": "0.3.0"
   },
   "paths": {
     "/.well-known/jwks.json": {
@@ -164,10 +164,13 @@
             }
           },
           "400": {
-            "description": "Invalid scopes or missing fields"
+            "description": "Invalid scopes, email, pool or app"
           },
           "403": {
             "description": "Not platform admin"
+          },
+          "409": {
+            "description": "That email already has an account in the pool"
           }
         },
         "security": [
@@ -356,6 +359,131 @@
         ]
       }
     },
+    "/v1/admin/platform-admins": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Everyone who can administer the platform.",
+        "operationId": "list_platform_admins",
+        "responses": {
+          "200": {
+            "description": "Platform admins, oldest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PlatformAdminResponse"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not platform admin"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Gives someone the platform. They set their own password with a code that\nonly their mailbox receives, so nobody else ever knows it. Asking again for\nsomeone still pending sends a new code.",
+        "operationId": "invite_platform_admin",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InviteAdminRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Invited. The code lasts 3 days and goes to /v1/auth/reset-password",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvitedAdminResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid email"
+          },
+          "403": {
+            "description": "Not platform admin"
+          },
+          "409": {
+            "description": "Already a platform admin"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/admin/platform-admins/{user_id}": {
+      "patch": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Takes the platform away from someone, with their open sessions, or gives it\nback. Nobody can do it to themselves, so there is always one admin left.",
+        "operationId": "update_platform_admin",
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "description": "User ID of the admin",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateAdminRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Updated"
+          },
+          "403": {
+            "description": "Not platform admin"
+          },
+          "404": {
+            "description": "Not a platform admin"
+          },
+          "409": {
+            "description": "Your own access"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/v1/admin/scopes": {
       "get": {
         "tags": [
@@ -370,6 +498,34 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ScopesResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not platform admin"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/admin/security-settings": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "get_security_settings",
+        "responses": {
+          "200": {
+            "description": "Limits and switches in force",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SecuritySettingsResponse"
                 }
               }
             }
@@ -751,13 +907,100 @@
             }
           },
           "400": {
-            "description": "metadata must be a JSON object"
+            "description": "metadata must be a JSON object, at most 16 KB once merged"
           },
           "403": {
             "description": "Not platform admin"
           },
           "404": {
             "description": "User not found"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/admin/users/{id}/mfa": {
+      "delete": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "AUTH-014: for someone who lost the phone and the recovery codes. Check who\nis asking first: from here on the password alone signs in.",
+        "operationId": "admin_reset_mfa",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "User ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Second factor removed; the user is told by email"
+          },
+          "403": {
+            "description": "Not platform admin"
+          },
+          "404": {
+            "description": "No such user, or no second factor"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/admin/users/{id}/password-reset": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Emails the user a code to choose a new password. The admin never sees it.",
+        "operationId": "admin_send_password_reset",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "User ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendPasswordResetRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Sent to the address on file. The code lasts 24 hours"
+          },
+          "400": {
+            "description": "The user is not in that app, or the app is missing"
+          },
+          "403": {
+            "description": "Not platform admin"
+          },
+          "404": {
+            "description": "No such user"
           }
         },
         "security": [
@@ -825,6 +1068,85 @@
           },
           "403": {
             "description": "Not platform admin"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Signs someone out of every app of their pool.",
+        "operationId": "admin_revoke_user_sessions",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "User ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "How many were open",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevokedSessionsResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not platform admin"
+          },
+          "404": {
+            "description": "No such user"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/admin/users/{id}/unlock": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Lifts the wait after too many wrong passwords or codes. It does not touch a\nblock or a ban.",
+        "operationId": "admin_unlock_user",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "User ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Can sign in again"
+          },
+          "403": {
+            "description": "Not platform admin"
+          },
+          "404": {
+            "description": "No such user"
           }
         },
         "security": [
@@ -2090,7 +2412,7 @@
             "description": "Empty or oversized batch, invalid email or expiry"
           },
           "403": {
-            "description": "Not platform admin, and no invitations:write on this app"
+            "description": "Not platform admin, and no invitations:write on this app; or `app_admin` asked for without app:user_manage"
           },
           "409": {
             "description": "An address is already a member of the app"
@@ -2195,7 +2517,7 @@
             }
           },
           "403": {
-            "description": "Not platform admin, and no invitations:write on this app"
+            "description": "Not platform admin, and no invitations:write on this app, or an app_admin invitation without app:user_manage"
           },
           "404": {
             "description": "No pending invitation with that ID in this app"
@@ -2671,11 +2993,36 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "1 to 500, 500 by default.",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
           }
         ],
         "responses": {
           "200": {
-            "description": "Members of the app",
+            "description": "Members of the app, newest first. X-Total-Count has them all",
             "content": {
               "application/json": {
                 "schema": {
@@ -2933,7 +3280,7 @@
             "description": "Invalid name, subject or body, or an auth template without {{token}}"
           },
           "403": {
-            "description": "Not platform admin, and no notifications:send on this app"
+            "description": "Not platform admin, and no notifications:send on this app; an auth kind needs app:user_manage and an identity pool of its own"
           },
           "404": {
             "description": "App not found"
@@ -3844,10 +4191,13 @@
             "description": "Invalid URL or too many event types, or no encryption key configured"
           },
           "403": {
-            "description": "Not platform admin, and not app:user_manage on this app"
+            "description": "Not platform admin, and no webhooks:manage on this app"
           },
           "404": {
             "description": "App not found"
+          },
+          "409": {
+            "description": "The app already has 10"
           }
         },
         "security": [
@@ -4186,7 +4536,7 @@
         "tags": [
           "management"
         ],
-        "summary": "PROVISION-DELETE-001: hard-delete an app for wizard cleanup. Refuses if\nthe app still has memberships, sessions, API keys, or events (409) —\nthose must be removed first (protects against deleting a live app).",
+        "summary": "PROVISION-DELETE-001: hard-delete an app for wizard cleanup. 409 as soon as\nanything belongs to it: a live app is disabled, never deleted.",
         "operationId": "delete_app",
         "parameters": [
           {
@@ -4211,7 +4561,7 @@
             "description": "App not found"
           },
           "409": {
-            "description": "App has dependent memberships/sessions/keys/events"
+            "description": "Something belongs to the app"
           }
         },
         "security": [
@@ -4393,10 +4743,13 @@
             "description": "Not authenticated, or wrong password"
           },
           "403": {
-            "description": "Service accounts, or a session not scoped to an app"
+            "description": "Service accounts, a session not scoped to an app, or a blocked account"
           },
           "404": {
             "description": "No membership in the caller's app"
+          },
+          "409": {
+            "description": "The last app_admin of the app: make someone else one first"
           },
           "429": {
             "description": "Rate limited"
@@ -4500,7 +4853,14 @@
             "description": "Invalid credentials or locked/blocked"
           },
           "403": {
-            "description": "Email not verified"
+            "description": "Email not verified, or a second factor is owed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefused"
+                }
+              }
+            }
           },
           "429": {
             "description": "Rate limited"
@@ -4591,7 +4951,7 @@
             }
           },
           "400": {
-            "description": "metadata must be a JSON object"
+            "description": "metadata must be a JSON object, at most 16 KB once merged"
           },
           "401": {
             "description": "Not authenticated"
@@ -4693,6 +5053,271 @@
         ]
       }
     },
+    "/v1/auth/mfa": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "AUTH-014: the caller's own second factor.",
+        "operationId": "mfa_status",
+        "responses": {
+          "200": {
+            "description": "Whether it is on",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MfaStatusResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "403": {
+            "description": "Service accounts"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/auth/mfa/confirm": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "AUTH-014: turns the second factor on.",
+        "operationId": "mfa_confirm",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "On. Recovery codes, and tokens when it ended a sign-in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfirmResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Wrong code"
+          },
+          "401": {
+            "description": "No session, or an expired mfa_token"
+          },
+          "409": {
+            "description": "Nothing to confirm"
+          },
+          "429": {
+            "description": "Too many wrong codes"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {}
+        ]
+      }
+    },
+    "/v1/auth/mfa/disable": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "AUTH-014: turns the caller's second factor off.",
+        "operationId": "mfa_disable",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CodeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Off"
+          },
+          "400": {
+            "description": "Wrong code"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "403": {
+            "description": "The app requires it, or a service account"
+          },
+          "429": {
+            "description": "Too many wrong codes"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/auth/mfa/enroll": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "AUTH-014: starts turning on the second factor. It protects nothing until\n`confirm` proves the person's app has the secret.",
+        "operationId": "mfa_enroll",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnrollRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Secret to add to an authenticator app",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnrollResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The Core has no SECRETS_ENCRYPTION_KEY"
+          },
+          "401": {
+            "description": "No session, wrong password, or an expired mfa_token"
+          },
+          "403": {
+            "description": "The app's `mfa_policy` is `off`, or a service account"
+          },
+          "409": {
+            "description": "Already on"
+          },
+          "429": {
+            "description": "Rate limited"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {}
+        ]
+      }
+    },
+    "/v1/auth/mfa/recovery-codes": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "AUTH-014: ten new recovery codes. The old ones stop working.",
+        "operationId": "mfa_recovery_codes",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CodeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The new codes, shown once",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecoveryCodesResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Wrong code"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "403": {
+            "description": "Service accounts"
+          },
+          "429": {
+            "description": "Too many wrong codes"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/auth/mfa/verify": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "AUTH-014: the second step of a sign-in.",
+        "operationId": "mfa_verify",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Wrong code, or one already used"
+          },
+          "401": {
+            "description": "Unknown or expired mfa_token: sign in again"
+          },
+          "429": {
+            "description": "Too many wrong codes"
+          }
+        },
+        "security": [
+          {}
+        ]
+      }
+    },
     "/v1/auth/platform-login": {
       "post": {
         "tags": [
@@ -4716,13 +5341,23 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/LoginResponse"
+                  "$ref": "#/components/schemas/TokenResponse"
                 }
               }
             }
           },
           "401": {
             "description": "Invalid credentials"
+          },
+          "403": {
+            "description": "A second factor is owed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefused"
+                }
+              }
+            }
           },
           "429": {
             "description": "Rate limited"
@@ -4816,7 +5451,14 @@
             "description": "Validation error, or an invalid or expired invite_token"
           },
           "403": {
-            "description": "registration_mode keeps the door shut: `registration is closed`, `registration requires an invitation` or `registration is by waitlist`"
+            "description": "registration_mode keeps the door shut: `registration is closed`, `registration requires an invitation` or `registration is by waitlist`. Or the account was created and the app requires a second factor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefused"
+                }
+              }
+            }
           },
           "429": {
             "description": "Rate limited"
@@ -4968,6 +5610,9 @@
           },
           "409": {
             "description": "The address was taken while the change was pending"
+          },
+          "429": {
+            "description": "Rate limited"
           }
         },
         "security": [
@@ -5853,7 +6498,7 @@
             }
           },
           "400": {
-            "description": "metadata must be a JSON object"
+            "description": "metadata must be a JSON object, at most 16 KB once merged"
           },
           "403": {
             "description": "Missing users:write_app scope"
@@ -6071,6 +6716,13 @@
           }
         }
       },
+      "AdminStatus": {
+        "type": "string",
+        "enum": [
+          "active",
+          "disabled"
+        ]
+      },
       "ApiKeyResponse": {
         "type": "object",
         "required": [
@@ -6174,6 +6826,7 @@
           "identity_mode",
           "require_email_verification",
           "registration_mode",
+          "mfa_policy",
           "password_policy"
         ],
         "properties": {
@@ -6187,6 +6840,10 @@
           },
           "identity_mode": {
             "$ref": "#/components/schemas/IdentityMode"
+          },
+          "mfa_policy": {
+            "$ref": "#/components/schemas/MfaPolicy",
+            "description": "AUTH-014: `off` | `optional` | `required`. A client offers the second\nfactor in the account screen unless it is `off`."
           },
           "name": {
             "type": "string"
@@ -6220,7 +6877,8 @@
           "password_policy",
           "require_email_verification",
           "registration_mode",
-          "waitlist_confirm_email"
+          "waitlist_confirm_email",
+          "mfa_policy"
         ],
         "properties": {
           "allowed_origins": {
@@ -6246,6 +6904,9 @@
           "identity_pool_id": {
             "type": "string",
             "format": "uuid"
+          },
+          "mfa_policy": {
+            "$ref": "#/components/schemas/MfaPolicy"
           },
           "name": {
             "type": "string"
@@ -6389,13 +7050,15 @@
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "description": "Only in sessions from before 0.3; use `country_code`."
           },
           "country_code": {
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "description": "ISO 3166, such as `MX`."
           },
           "device_id": {
             "type": [
@@ -6425,6 +7088,62 @@
             "type": [
               "string",
               "null"
+            ]
+          }
+        }
+      },
+      "CodeRequest": {
+        "type": "object",
+        "required": [
+          "code"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Six digits from the app, or a recovery code."
+          }
+        }
+      },
+      "ConfirmRequest": {
+        "type": "object",
+        "required": [
+          "code"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "The six digits the app shows."
+          },
+          "mfa_token": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "ConfirmResponse": {
+        "type": "object",
+        "required": [
+          "recovery_codes"
+        ],
+        "properties": {
+          "recovery_codes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "One use each, for when the phone is lost. Not shown again."
+          },
+          "session": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/TokenResponse",
+                "description": "The session, when this ended a sign-in."
+              }
             ]
           }
         }
@@ -6596,6 +7315,17 @@
           "identity_pool_id": {
             "type": "string",
             "format": "uuid"
+          },
+          "mfa_policy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MfaPolicy",
+                "description": "AUTH-014. Omitted means `off`."
+              }
+            ]
           },
           "name": {
             "type": "string"
@@ -6771,13 +7501,13 @@
           },
           {
             "type": "object",
-            "required": [
-              "token"
-            ],
             "properties": {
               "token": {
-                "type": "string",
-                "description": "Pass it as `invite_token` to `POST /v1/auth/register`."
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Pass it as `invite_token` to `POST /v1/auth/register`. `null` when it was\nmailed and the app shares its identity pool: only the mailbox gets it, so\nusing it proves the address."
               }
             }
           }
@@ -7021,6 +7751,42 @@
           "updated_at": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "EnrollRequest": {
+        "type": "object",
+        "properties": {
+          "mfa_token": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "From the `mfa_required` response, to enroll in the middle of a sign-in."
+          },
+          "password": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Required when the account has a password and the call carries a session."
+          }
+        }
+      },
+      "EnrollResponse": {
+        "type": "object",
+        "required": [
+          "secret",
+          "otpauth_uri"
+        ],
+        "properties": {
+          "otpauth_uri": {
+            "type": "string",
+            "description": "`otpauth://` address to show as a QR code."
+          },
+          "secret": {
+            "type": "string",
+            "description": "Base32, for typing it into the app by hand."
           }
         }
       },
@@ -7439,7 +8205,7 @@
               "boolean",
               "null"
             ],
-            "description": "Imported users come from a system where they already existed, so both\ndefault to \"already good\": active and verified."
+            "description": "Imported users come from a system where they already existed, so both\ndefault to \"already good\": active and verified. An API key of an app that\nshares its identity pool cannot vouch for an address: there it defaults to\n`false`, and `true` fails the row."
           },
           "metadata": {
             "description": "Written to the membership's `local_metadata` (name, tier, legacy id)."
@@ -7586,6 +8352,29 @@
           "status": {
             "type": "string",
             "description": "`pending` | `accepted` | `revoked`."
+          }
+        }
+      },
+      "InviteAdminRequest": {
+        "type": "object",
+        "required": [
+          "email"
+        ],
+        "properties": {
+          "email": {
+            "type": "string"
+          }
+        }
+      },
+      "InvitedAdminResponse": {
+        "type": "object",
+        "required": [
+          "user_id"
+        ],
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid"
           }
         }
       },
@@ -7899,30 +8688,6 @@
           }
         }
       },
-      "LoginResponse": {
-        "type": "object",
-        "required": [
-          "access_token",
-          "refresh_token",
-          "token_type",
-          "expires_in"
-        ],
-        "properties": {
-          "access_token": {
-            "type": "string"
-          },
-          "expires_in": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "refresh_token": {
-            "type": "string"
-          },
-          "token_type": {
-            "type": "string"
-          }
-        }
-      },
       "MeResponse": {
         "type": "object",
         "required": [
@@ -8032,6 +8797,43 @@
           "member",
           "app_admin"
         ]
+      },
+      "MfaPolicy": {
+        "type": "string",
+        "description": "AUTH-014: whether an app's users can, or must, have a second factor. Whoever\nhas one is asked for it everywhere in the pool, whatever the app says.",
+        "enum": [
+          "off",
+          "optional",
+          "required"
+        ]
+      },
+      "MfaStatusResponse": {
+        "type": "object",
+        "required": [
+          "enabled",
+          "recovery_codes_left",
+          "policy"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "enabled_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "policy": {
+            "$ref": "#/components/schemas/MfaPolicy",
+            "description": "What the app asks for: with `required` it cannot be turned off."
+          },
+          "recovery_codes_left": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
       },
       "MySubscription": {
         "type": "object",
@@ -8249,6 +9051,48 @@
           }
         }
       },
+      "PlatformAdminResponse": {
+        "type": "object",
+        "required": [
+          "user_id",
+          "email",
+          "status",
+          "pending",
+          "mfa_enabled",
+          "created_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "email": {
+            "type": "string"
+          },
+          "last_login_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "mfa_enabled": {
+            "type": "boolean"
+          },
+          "pending": {
+            "type": "boolean",
+            "description": "Still has to set a password with the emailed code."
+          },
+          "status": {
+            "type": "string",
+            "description": "`active` or `disabled`."
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
       "PublicFormResponse": {
         "type": "object",
         "required": [
@@ -8461,6 +9305,20 @@
           "status": {
             "type": "string",
             "description": "Always `pending`: delivery happens in the background."
+          }
+        }
+      },
+      "RecoveryCodesResponse": {
+        "type": "object",
+        "required": [
+          "recovery_codes"
+        ],
+        "properties": {
+          "recovery_codes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
@@ -8693,6 +9551,19 @@
           }
         }
       },
+      "RevokedSessionsResponse": {
+        "type": "object",
+        "required": [
+          "revoked"
+        ],
+        "properties": {
+          "revoked": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
       "ScopesResponse": {
         "type": "object",
         "required": [
@@ -8705,6 +9576,49 @@
               "type": "string"
             },
             "description": "The catalog of scopes a service-account API key may be granted."
+          }
+        }
+      },
+      "SecuritySettingsResponse": {
+        "type": "object",
+        "description": "What this Core enforces. Set through its environment, so it is read-only.",
+        "required": [
+          "access_token_seconds",
+          "app_sessions",
+          "platform_sessions",
+          "platform_mfa_required",
+          "breached_password_check",
+          "block_disposable_emails",
+          "secrets_key",
+          "platform_email"
+        ],
+        "properties": {
+          "access_token_seconds": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "app_sessions": {
+            "$ref": "#/components/schemas/SessionLifetime"
+          },
+          "block_disposable_emails": {
+            "type": "boolean"
+          },
+          "breached_password_check": {
+            "type": "boolean"
+          },
+          "platform_email": {
+            "type": "boolean",
+            "description": "The platform's own mail server is set. Without it only apps with a\nprovider of their own send emails."
+          },
+          "platform_mfa_required": {
+            "type": "boolean"
+          },
+          "platform_sessions": {
+            "$ref": "#/components/schemas/SessionLifetime"
+          },
+          "secrets_key": {
+            "type": "boolean",
+            "description": "`SECRETS_ENCRYPTION_KEY` is set: second factors, webhooks and email\nproviders can be stored."
           }
         }
       },
@@ -8785,6 +9699,36 @@
           }
         }
       },
+      "SendPasswordResetRequest": {
+        "type": "object",
+        "properties": {
+          "app_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "The app that sends the email, one the user belongs to. Omitted for a\nplatform admin."
+          }
+        }
+      },
+      "SessionLifetime": {
+        "type": "object",
+        "required": [
+          "idle_hours",
+          "absolute_hours"
+        ],
+        "properties": {
+          "absolute_hours": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "idle_hours": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "SessionStatus": {
         "type": "string",
         "enum": [
@@ -8856,6 +9800,31 @@
         "properties": {
           "subscribed": {
             "type": "boolean"
+          }
+        }
+      },
+      "SignInRefused": {
+        "type": "object",
+        "description": "The 403 of a sign-in whose password was right. `error` is `mfa_required`\nwhen a second factor is owed, and only then are the other two present.",
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "enrolled": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "error": {
+            "type": "string"
+          },
+          "mfa_token": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Goes back to `/v1/auth/mfa/verify`, or to `enroll` and `confirm` when\n`enrolled` is false. Good for 10 minutes."
           }
         }
       },
@@ -9168,6 +10137,17 @@
           }
         }
       },
+      "UpdateAdminRequest": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/AdminStatus"
+          }
+        }
+      },
       "UpdateAppRequest": {
         "type": "object",
         "description": "Every field optional: a PATCH only touches what it names.",
@@ -9185,6 +10165,16 @@
             "type": [
               "string",
               "null"
+            ]
+          },
+          "mfa_policy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MfaPolicy"
+              }
             ]
           },
           "name": {
@@ -9371,7 +10361,8 @@
           "account_status",
           "actor_kind",
           "email_verified",
-          "created_at"
+          "created_at",
+          "mfa_enabled"
         ],
         "properties": {
           "account_status": {
@@ -9416,6 +10407,10 @@
             ],
             "format": "date-time"
           },
+          "mfa_enabled": {
+            "type": "boolean",
+            "description": "AUTH-014: a confirmed second factor."
+          },
           "status_reason": {
             "type": [
               "string",
@@ -9443,6 +10438,22 @@
         ],
         "properties": {
           "token": {
+            "type": "string"
+          }
+        }
+      },
+      "VerifyRequest": {
+        "type": "object",
+        "required": [
+          "mfa_token",
+          "code"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Six digits from the app, or a recovery code."
+          },
+          "mfa_token": {
             "type": "string"
           }
         }

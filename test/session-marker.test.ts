@@ -51,6 +51,25 @@ describe("withSessionMarker", () => {
     expect(await storage.get()).toBeNull();
   });
 
+  it("keeps the lock name of the storage it wraps", () => {
+    const inner = Object.assign(new MemoryStorage(), { lockName: "shared" });
+
+    expect(withSessionMarker(inner).lockName).toBe("shared");
+  });
+
+  /// Tokens can vanish without clear() (the user empties the storage). A marker
+  /// left behind makes middleware and app bounce between /login and home.
+  it("drops a marker that outlived its tokens", async () => {
+    const inner = new MemoryStorage();
+    const storage = withSessionMarker(inner);
+    await storage.set(tokens);
+    inner.clear();
+
+    expect(await storage.get()).toBeNull();
+
+    expect(hasSessionMarker(document.cookie)).toBe(false);
+  });
+
   it("honors a custom cookie name", async () => {
     const storage = withSessionMarker(new MemoryStorage(), {
       name: "myapp.authed",

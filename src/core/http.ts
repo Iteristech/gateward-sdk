@@ -1,5 +1,5 @@
-import { GatewardError } from "./errors.js";
-import type { FetchLike } from "./types.js";
+import { GatewardError, MfaRequiredError } from "./errors.js";
+import type { FetchLike, SignInRefused } from "./types.js";
 
 /** Observability callbacks fired around each request. All optional; a throw
  *  inside a hook is swallowed so instrumentation can't break requests. */
@@ -114,6 +114,9 @@ export class HttpClient {
     path: string,
     opts: RequestOptions = {},
   ): Promise<{ data: T; totalCount: number | undefined }> {
+    if (DOT_SEGMENT.test(path)) {
+      throw new Error(`refusing ${method} ${path}: "." and ".." are not valid ids`);
+    }
     const url = new URL(this.baseUrl + path);
     for (const [k, v] of Object.entries(opts.query ?? {})) {
       if (v !== undefined && v !== null) url.searchParams.set(k, String(v));
@@ -135,6 +138,8 @@ export class HttpClient {
       ...(opts.signal ? { signal: opts.signal } : {}),
     };
     const idempotent = IDEMPOTENT_METHODS.has(method.toUpperCase());
+    // Called detached: browsers reject `fetch` invoked as a method.
+    const { fetchImpl } = this;
 
     for (let attempt = 0; ; attempt++) {
       this.fire(this.hooks?.onRequest, { method, path });
@@ -142,7 +147,7 @@ export class HttpClient {
       let res: Response | undefined;
       let cause: unknown;
       try {
-        res = await this.fetchImpl(url.toString(), init);
+        res = await fetchImpl(url.toString(), init);
       } catch (e) {
         cause = e;
       }
@@ -174,11 +179,7 @@ export class HttpClient {
           );
           continue;
         }
-        const error = new GatewardError(
-          errorMessage(res.status, parsed),
-          res.status,
-          parsed,
-        );
+        const error = responseError(res.status, parsed);
         this.fire(this.hooks?.onError, { method, path, error });
         throw error;
       }
@@ -236,6 +237,8 @@ export class HttpClient {
 }
 
 const IDEMPOTENT_METHODS = new Set(["GET", "HEAD", "OPTIONS", "DELETE", "PUT"]);
+/** URL parsing resolves these even percent-encoded, changing the endpoint. */
+const DOT_SEGMENT = /^[^?#]*\/(\.|%2e){1,2}(?=[/?#]|$)/i;
 const GATEWAY_STATUS = new Set([502, 503, 504]);
 
 function resolveRetry(retry: RetryOptions | boolean | undefined): ResolvedRetry {
@@ -292,6 +295,14 @@ function totalCountOf(res: Response): number | undefined {
   if (!raw) return undefined;
   const n = Number(raw);
   return Number.isFinite(n) ? n : undefined;
+}
+
+function responseError(status: number, body: unknown): GatewardError {
+  const { error, mfa_token, enrolled } = (body ?? {}) as Partial<SignInRefused>;
+  if (status === 403 && error === "mfa_required" && mfa_token) {
+    return new MfaRequiredError(mfa_token, enrolled === true);
+  }
+  return new GatewardError(errorMessage(status, body), status, body);
 }
 
 function errorMessage(status: number, body: unknown): string {

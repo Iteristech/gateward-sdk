@@ -8,7 +8,7 @@ import {
 } from "react";
 
 import { GatewardAuth, type GatewardAuthOptions } from "../auth/client.js";
-import { GatewardError } from "../core/errors.js";
+import { GatewardError, MfaRequiredError } from "../core/errors.js";
 import type { AuthEvent } from "../core/events.js";
 import type { TokenSet } from "../core/storage.js";
 import type { GatewardUser } from "../core/types.js";
@@ -16,6 +16,7 @@ import {
   GatewardContext,
   type AuthStatus,
   type GatewardContextValue,
+  type MfaChallenge,
 } from "./context.js";
 
 export interface GatewardProviderProps {
@@ -45,6 +46,12 @@ export function GatewardProvider({
   const [user, setUser] = useState<GatewardUser | null>(null);
   const [status, setStatus] = useState<AuthStatus>("loading");
   const [error, setError] = useState<Error | null>(null);
+  const [checkError, setCheckError] = useState<Error | null>(null);
+  const [mfaChallenge, setMfaChallenge] = useState<MfaChallenge | null>(null);
+  const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null);
+  // Only the latest check may write state: an older answer can be about a
+  // user who already left.
+  const check = useRef(0);
 
   // Via ref so the subscription below survives a new inline closure.
   const onExpired = useRef(onSessionExpired);
@@ -53,48 +60,48 @@ export function GatewardProvider({
   }, [onSessionExpired]);
 
   const loadUser = useCallback(
-    async (force = false) => {
-      const me = await client.getUser(force ? { force: true } : {});
-      setUser(me);
-      setStatus("authenticated");
+    async (opts: { force?: boolean; keepUser?: boolean } = {}) => {
+      const id = ++check.current;
+      setCheckError(null);
+      try {
+        const me = await client.getUser(opts.force ? { force: true } : {});
+        if (id !== check.current) return;
+        setUser(me);
+        setStatus("authenticated");
+      } catch (err) {
+        if (id === check.current) {
+          const signedOut = err instanceof GatewardError && err.isUnauthorized;
+          if (signedOut || !opts.keepUser) setUser(null);
+          if (signedOut) setStatus("unauthenticated");
+          else if (!opts.keepUser) setStatus("loading");
+          if (!signedOut) setCheckError(toError(err));
+        }
+        throw err;
+      }
     },
     [client],
   );
 
-  // A 401 here is the normal signed-out path; any other error must not
-  // masquerade as it, or a blip bounces a valid session to /login.
   useEffect(() => {
-    let cancelled = false;
     setStatus("loading");
-    client
-      .getUser()
-      .then((me) => {
-        if (cancelled) return;
-        setUser(me);
-        setStatus("authenticated");
-      })
-      .catch((err: unknown) => {
-        if (cancelled) return;
-        setUser(null);
-        setStatus("unauthenticated");
-        if (!(err instanceof GatewardError && err.status === 401)) {
-          setError(err instanceof Error ? err : new Error(String(err)));
-        }
-      });
+    loadUser().catch(ignore);
     return () => {
-      cancelled = true;
+      check.current++;
     };
-  }, [client]);
+  }, [loadUser]);
 
   useEffect(() => {
     return client.onAuthStateChange(({ event }) => {
       if (event === "signed_in") {
-        void loadUser(true).catch(() => {
-          /* surfaced by the login() call that triggered this */
-        });
+        // Not before the user is known: the password form would flash.
+        loadUser({ force: true })
+          .catch(ignore)
+          .finally(() => setMfaChallenge(null));
         return;
       }
+      if (event === "signed_out") setRecoveryCodes(null);
       if (event === "signed_out" || event === "session_expired") {
+        check.current++;
         setUser(null);
         setStatus("unauthenticated");
         if (event === "session_expired") onExpired.current?.();
@@ -108,25 +115,79 @@ export function GatewardProvider({
     try {
       return await op();
     } catch (err) {
-      setError(err instanceof Error ? err : new Error(String(err)));
+      if (err instanceof MfaRequiredError) {
+        setMfaChallenge({ mfaToken: err.mfaToken, enrolled: err.enrolled });
+      } else {
+        setError(toError(err));
+      }
       throw err;
     }
   }, []);
 
+  const signIn = useCallback(
+    <T,>(op: () => Promise<T>): Promise<T> => {
+      setMfaChallenge(null);
+      setRecoveryCodes(null);
+      return run(op);
+    },
+    [run],
+  );
+
   const login = useCallback(
     (email: string, password: string): Promise<TokenSet> =>
-      run(() => client.login(email, password)),
-    [client, run],
+      signIn(() => client.login(email, password)),
+    [client, signIn],
   );
 
   const register = useCallback(
     async (email: string, password: string): Promise<void> => {
       // Only signs in when the app skips email verification; the signed_in
       // subscription below then loads the user.
-      await run(() => client.register(email, password));
+      await signIn(() => client.register(email, password));
     },
-    [client, run],
+    [client, signIn],
   );
+
+  const answerMfa = useCallback(
+    async <T,>(op: (mfaToken: string) => Promise<T>): Promise<T> => {
+      if (!mfaChallenge) throw new Error("no sign-in is waiting for a second factor");
+      try {
+        return await run(() => op(mfaChallenge.mfaToken));
+      } catch (err) {
+        if (err instanceof GatewardError && err.isUnauthorized) {
+          setMfaChallenge((now) => (now === mfaChallenge ? null : now));
+        }
+        throw err;
+      }
+    },
+    [mfaChallenge, run],
+  );
+
+  const verifyMfa = useCallback(
+    (code: string) => answerMfa((token) => client.verifyMfa(token, code)),
+    [client, answerMfa],
+  );
+
+  const enrollMfa = useCallback(
+    () => answerMfa((mfaToken) => client.enrollMfa({ mfaToken })),
+    [client, answerMfa],
+  );
+
+  const confirmMfa = useCallback(
+    async (code: string): Promise<string[]> => {
+      const codes = await answerMfa((mfaToken) => client.confirmMfa(code, { mfaToken }));
+      setRecoveryCodes(codes);
+      return codes;
+    },
+    [client, answerMfa],
+  );
+
+  const cancelMfa = useCallback(() => {
+    setError(null);
+    setMfaChallenge(null);
+  }, []);
+
+  const dismissRecoveryCodes = useCallback(() => setRecoveryCodes(null), []);
 
   const updateProfile = useCallback(
     async (metadata: Record<string, unknown>): Promise<void> => {
@@ -136,13 +197,16 @@ export function GatewardProvider({
   );
 
   const logout = useCallback(
-    () => run(() => client.logout()),
+    () => run(() => client.logout({ onRevokeError: setError })),
     [client, run],
   );
 
   const refreshUser = useCallback(async () => {
-    await loadUser(true);
+    await loadUser({ force: true, keepUser: true });
   }, [loadUser]);
+
+  // Once a user is on screen, a failed re-read is only the caller's problem.
+  const sessionError = status === "loading" ? checkError : null;
 
   const value = useMemo<GatewardContextValue>(
     () => ({
@@ -150,9 +214,17 @@ export function GatewardProvider({
       user,
       status,
       isAuthenticated: status === "authenticated",
-      error,
+      error: error ?? sessionError,
+      sessionError,
       login,
       register,
+      mfaChallenge,
+      verifyMfa,
+      enrollMfa,
+      confirmMfa,
+      cancelMfa,
+      recoveryCodes,
+      dismissRecoveryCodes,
       updateProfile,
       logout,
       refreshUser,
@@ -162,8 +234,16 @@ export function GatewardProvider({
       user,
       status,
       error,
+      sessionError,
       login,
       register,
+      mfaChallenge,
+      verifyMfa,
+      enrollMfa,
+      confirmMfa,
+      cancelMfa,
+      recoveryCodes,
+      dismissRecoveryCodes,
       updateProfile,
       logout,
       refreshUser,
@@ -176,5 +256,12 @@ export function GatewardProvider({
     </GatewardContext.Provider>
   );
 }
+
+function toError(err: unknown): Error {
+  return err instanceof Error ? err : new Error(String(err));
+}
+
+/** For checks nobody awaits: their failure is already in the state. */
+function ignore(): void {}
 
 export type { AuthEvent };

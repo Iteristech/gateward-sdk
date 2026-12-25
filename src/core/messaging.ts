@@ -1,4 +1,5 @@
 import type { HttpClient, RequestOptions } from "./http.js";
+import { route } from "./route.js";
 import type {
   MailingList,
   NotificationRecord,
@@ -27,7 +28,7 @@ export async function subscribe(
   email: string,
   opts: SubscribeOptions = {},
 ): Promise<void> {
-  await http.request<unknown>("POST", `/v1/lists/${list}/subscribe`, {
+  await http.request<unknown>("POST", route`/v1/lists/${list}/subscribe`, {
     body: {
       email,
       ...(opts.locale ? { locale: opts.locale } : {}),
@@ -51,7 +52,7 @@ export async function unsubscribe(
 ): Promise<void> {
   await http.request<unknown>(
     "POST",
-    `/v1/lists/unsubscribe/${encodeURIComponent(token)}`,
+    route`/v1/lists/unsubscribe/${token}`,
   );
 }
 
@@ -80,7 +81,7 @@ export function sendNotification(
 ): Promise<QueuedNotification> {
   return http.request<QueuedNotification>(
     "POST",
-    `/v1/apps/${appId}/notifications`,
+    route`/v1/apps/${appId}/notifications`,
     {
       ...auth,
       body: {
@@ -104,7 +105,7 @@ export function listNotifications(
 ): Promise<NotificationRecord[]> {
   return http.request<NotificationRecord[]>(
     "GET",
-    `/v1/apps/${appId}/notifications`,
+    route`/v1/apps/${appId}/notifications`,
     { ...auth, query: { status: query.status } },
   );
 }
@@ -117,7 +118,7 @@ export function getNotification(
 ): Promise<NotificationRecord> {
   return http.request<NotificationRecord>(
     "GET",
-    `/v1/apps/${appId}/notifications/${id}`,
+    route`/v1/apps/${appId}/notifications/${id}`,
     auth,
   );
 }
@@ -129,7 +130,7 @@ export function listTemplates(
 ): Promise<NotificationTemplate[]> {
   return http.request<NotificationTemplate[]>(
     "GET",
-    `/v1/apps/${appId}/notification-templates`,
+    route`/v1/apps/${appId}/notification-templates`,
     auth,
   );
 }
@@ -148,7 +149,7 @@ export function putTemplate(
 ): Promise<NotificationTemplate> {
   return http.request<NotificationTemplate>(
     "PUT",
-    `/v1/apps/${appId}/notification-templates/${kind}/${locale}`,
+    route`/v1/apps/${appId}/notification-templates/${kind}/${locale}`,
     {
       ...auth,
       body: { subject: template.subject, body_text: template.bodyText },
@@ -165,7 +166,7 @@ export async function deleteTemplate(
 ): Promise<void> {
   await http.request<void>(
     "DELETE",
-    `/v1/apps/${appId}/notification-templates/${kind}/${locale}`,
+    route`/v1/apps/${appId}/notification-templates/${kind}/${locale}`,
     auth,
   );
 }
@@ -186,7 +187,7 @@ export function listMailingLists(
   auth: RequestOptions,
   appId: string,
 ): Promise<MailingList[]> {
-  return http.request<MailingList[]>("GET", `/v1/apps/${appId}/lists`, auth);
+  return http.request<MailingList[]>("GET", route`/v1/apps/${appId}/lists`, auth);
 }
 
 export function createMailingList(
@@ -195,7 +196,7 @@ export function createMailingList(
   appId: string,
   input: CreateMailingListInput,
 ): Promise<MailingList> {
-  return http.request<MailingList>("POST", `/v1/apps/${appId}/lists`, {
+  return http.request<MailingList>("POST", route`/v1/apps/${appId}/lists`, {
     ...auth,
     body: {
       slug: input.slug,
@@ -216,7 +217,7 @@ export function updateMailingList(
     status?: "active" | "archived";
   },
 ): Promise<MailingList> {
-  return http.request<MailingList>("PATCH", `/v1/apps/${appId}/lists/${slug}`, {
+  return http.request<MailingList>("PATCH", route`/v1/apps/${appId}/lists/${slug}`, {
     ...auth,
     body: {
       ...(patch.name !== undefined ? { name: patch.name } : {}),
@@ -237,7 +238,7 @@ export async function deleteMailingList(
   appId: string,
   slug: string,
 ): Promise<void> {
-  await http.request<void>("DELETE", `/v1/apps/${appId}/lists/${slug}`, auth);
+  await http.request<void>("DELETE", route`/v1/apps/${appId}/lists/${slug}`, auth);
 }
 
 export function listSubscribers(
@@ -253,7 +254,7 @@ export function listSubscribers(
 ): Promise<Subscriber[]> {
   return http.request<Subscriber[]>(
     "GET",
-    `/v1/apps/${appId}/lists/${slug}/subscribers`,
+    route`/v1/apps/${appId}/lists/${slug}/subscribers`,
     {
       ...auth,
       query: { status: query.status, limit: query.limit, offset: query.offset },
@@ -270,7 +271,7 @@ export async function deleteSubscriber(
 ): Promise<void> {
   await http.request<void>(
     "DELETE",
-    `/v1/apps/${appId}/lists/${slug}/subscribers/${id}`,
+    route`/v1/apps/${appId}/lists/${slug}/subscribers/${id}`,
     auth,
   );
 }
@@ -297,7 +298,7 @@ export async function broadcast(
 ): Promise<number> {
   const res = await http.request<{ queued: number }>(
     "POST",
-    `/v1/apps/${appId}/lists/${slug}/broadcasts`,
+    route`/v1/apps/${appId}/lists/${slug}/broadcasts`,
     {
       ...auth,
       body: {
@@ -320,7 +321,7 @@ export function checkSuppression(
 ): Promise<SuppressionStatus> {
   return http.request<SuppressionStatus>(
     "GET",
-    `/v1/apps/${appId}/suppressions`,
+    route`/v1/apps/${appId}/suppressions`,
     { ...auth, query: { email } },
   );
 }
@@ -334,7 +335,7 @@ export async function addSuppression(
   email: string,
   reason: "manual" | "bounce" | "complaint" = "manual",
 ): Promise<void> {
-  await http.request<unknown>("POST", `/v1/apps/${appId}/suppressions`, {
+  await http.request<unknown>("POST", route`/v1/apps/${appId}/suppressions`, {
     ...auth,
     body: { email, reason },
   });
@@ -346,7 +347,7 @@ export async function removeSuppression(
   appId: string,
   email: string,
 ): Promise<void> {
-  await http.request<void>("DELETE", `/v1/apps/${appId}/suppressions`, {
+  await http.request<void>("DELETE", route`/v1/apps/${appId}/suppressions`, {
     ...auth,
     body: { email },
   });

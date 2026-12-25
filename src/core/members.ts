@@ -1,4 +1,5 @@
 import type { HttpClient, RequestOptions } from "./http.js";
+import { route } from "./route.js";
 import type { MembershipResponse, MembershipRole } from "./types.js";
 
 export interface ListMembersQuery {
@@ -22,7 +23,7 @@ export async function listMembers(
 ): Promise<MemberPage> {
   const res = await http.requestWithMeta<MembershipResponse[]>(
     "GET",
-    `/v1/apps/${appId}/members`,
+    route`/v1/apps/${appId}/members`,
     { ...auth, query: { limit: query.limit, offset: query.offset } },
   );
   return { members: res.data, total: res.totalCount };
@@ -36,7 +37,7 @@ export function getMember(
 ): Promise<MembershipResponse> {
   return http.request<MembershipResponse>(
     "GET",
-    `/v1/apps/${appId}/members/${userId}`,
+    route`/v1/apps/${appId}/members/${userId}`,
     auth,
   );
 }
@@ -50,7 +51,7 @@ export function setMemberRole(
 ): Promise<MembershipResponse> {
   return http.request<MembershipResponse>(
     "PATCH",
-    `/v1/apps/${appId}/members/${userId}`,
+    route`/v1/apps/${appId}/members/${userId}`,
     { ...auth, body: { role } },
   );
 }

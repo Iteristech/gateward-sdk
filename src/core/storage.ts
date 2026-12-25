@@ -2,7 +2,7 @@
 export interface TokenSet {
   accessToken: string;
   refreshToken: string;
-  /** Unix seconds when the access token expires (from its `exp` claim). */
+  /** Unix seconds, on this device's clock, when the access token expires. */
   expiresAt: number;
 }
 
@@ -20,6 +20,9 @@ export interface TokenStorage {
   /** Optional cross-tab notification; returns an unsubscribe.
    *  See docs/ARCHITECTURE/SESSION.md. */
   subscribe?(listener: StorageChangeListener): () => void;
+  /** Names a pair that other tabs share, so they refresh it one at a time.
+   *  Leave it out when only this client sees the pair. */
+  readonly lockName?: string;
 }
 
 /** Default in-memory storage — fine for servers and tests; a browser app
@@ -46,6 +49,7 @@ export function createWebStorage(
   const store = area ?? globalThis.localStorage;
   if (!store) throw new Error("no Web Storage available in this runtime");
   return {
+    lockName: `gateward.refresh:${key}`,
     get(): TokenSet | null {
       const raw = store.getItem(key);
       return raw ? (JSON.parse(raw) as TokenSet) : null;
