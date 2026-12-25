@@ -9,6 +9,12 @@ que el SDK expone es `minor`; cambiar la firma de un método existente es
 
 ## [Unreleased]
 
+## [0.3.1] — 2026-12-25
+
+### Corregido
+
+- Con `retry`, un 429 cuyo `Retry-After` pasa de `maxDelayMs` ya no se reintenta. Esperaba 2 segundos de los 600 que pedía el Core y gastaba dos intentos más del mismo límite.
+
 ## [0.3.0] — 2026-12-24
 
 Pide el Core 0.3.0 para el segundo factor; lo demás funciona también con 0.2.0.
