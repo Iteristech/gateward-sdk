@@ -6,7 +6,7 @@
     "license": {
       "name": "Proprietary"
     },
-    "version": "0.3.0"
+    "version": "0.5.1"
   },
   "paths": {
     "/.well-known/jwks.json": {
@@ -47,6 +47,64 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/OpenIdConfiguration"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {}
+        ]
+      }
+    },
+    "/health": {
+      "get": {
+        "tags": [
+          "health"
+        ],
+        "summary": "OBS-002: liveness probe — returns 200 as long as the process is\nrunning and can accept connections. Does NOT check dependencies\n(Postgres/Redis) — a blip in a dependency should not restart the\ncontainer, only deschedule it from the load balancer (readiness's job).\nThis is what the container HEALTHCHECK (Docker/Coolify) hits.",
+        "operationId": "health",
+        "responses": {
+          "200": {
+            "description": "The process is running",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Liveness"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {}
+        ]
+      }
+    },
+    "/health/ready": {
+      "get": {
+        "tags": [
+          "health"
+        ],
+        "summary": "OBS-002: readiness — 200 only when all dependencies (Postgres + Redis)\nare reachable, 503 otherwise (the container stays alive). Use this for\nmonitoring / load-balancer routing that wants dependency status.",
+        "operationId": "health_ready",
+        "responses": {
+          "200": {
+            "description": "Postgres and Redis answer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Readiness"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "One of them does not",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Readiness"
                 }
               }
             }
@@ -359,6 +417,89 @@
         ]
       }
     },
+    "/v1/admin/events/activity": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "STATS-001: events counted by hour, so a chart does not have to download them.",
+        "operationId": "activity",
+        "parameters": [
+          {
+            "name": "ecosystem_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "app_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "user_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "days",
+            "in": "query",
+            "description": "How far back, 1 to 90. 14 when missing.",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Events per hour, oldest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ActivityHour"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not platform admin"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/v1/admin/platform-admins": {
       "get": {
         "tags": [
@@ -532,6 +673,41 @@
           },
           "403": {
             "description": "Not platform admin"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/admin/security-settings/test-email": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Proves that the platform's mail server works. Only to the caller's own\naddress, so it cannot be used to write to anyone else.",
+        "operationId": "send_platform_test_email",
+        "responses": {
+          "200": {
+            "description": "The mail server took the message",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestEmailResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No mail server is set, or what it answered"
+          },
+          "403": {
+            "description": "Not platform admin"
+          },
+          "429": {
+            "description": "5 every 10 minutes"
           }
         },
         "security": [
@@ -6202,6 +6378,42 @@
       }
     },
     "/v1/lists/unsubscribe/{token}": {
+      "get": {
+        "tags": [
+          "lists"
+        ],
+        "summary": "The page a plain link in a broadcast opens when the list has no\n`unsubscribe_url` of its own. It only shows a button: a GET that\nunsubscribed would let a mail scanner pre-fetching links remove everyone.",
+        "operationId": "unsubscribe_page",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "description": "The unsubscribe token from a broadcast",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page with one button; opening it changes nothing",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not a token"
+          }
+        },
+        "security": [
+          {}
+        ]
+      },
       "post": {
         "tags": [
           "lists"
@@ -6633,6 +6845,41 @@
           "banned",
           "deleted"
         ]
+      },
+      "ActivityHour": {
+        "type": "object",
+        "description": "What happened in one hour. Hours without events are left out.",
+        "required": [
+          "hour",
+          "logins",
+          "refreshes",
+          "failures",
+          "total"
+        ],
+        "properties": {
+          "failures": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "hour": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Start of the hour, UTC."
+          },
+          "logins": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "refreshes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Every event of the hour, the three above included."
+          }
+        }
       },
       "ActorKind": {
         "type": "string",
@@ -8673,6 +8920,21 @@
           }
         }
       },
+      "Liveness": {
+        "type": "object",
+        "required": [
+          "status",
+          "version"
+        ],
+        "properties": {
+          "status": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          }
+        }
+      },
       "LoginRequest": {
         "type": "object",
         "required": [
@@ -9305,6 +9567,32 @@
           "status": {
             "type": "string",
             "description": "Always `pending`: delivery happens in the background."
+          }
+        }
+      },
+      "Readiness": {
+        "type": "object",
+        "required": [
+          "status",
+          "db",
+          "redis",
+          "version"
+        ],
+        "properties": {
+          "db": {
+            "type": "string",
+            "description": "`ok` or `down`."
+          },
+          "redis": {
+            "type": "string",
+            "description": "`ok` or `down`."
+          },
+          "status": {
+            "type": "string",
+            "description": "`ok` or `degraded`."
+          },
+          "version": {
+            "type": "string"
           }
         }
       },
@@ -10704,6 +10992,10 @@
     {
       "name": "events",
       "description": "Event querying"
+    },
+    {
+      "name": "health",
+      "description": "Liveness and readiness probes"
     },
     {
       "name": "well-known",

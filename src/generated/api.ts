@@ -44,6 +44,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * OBS-002: liveness probe — returns 200 as long as the process is
+         *     running and can accept connections. Does NOT check dependencies
+         *     (Postgres/Redis) — a blip in a dependency should not restart the
+         *     container, only deschedule it from the load balancer (readiness's job).
+         *     This is what the container HEALTHCHECK (Docker/Coolify) hits.
+         */
+        get: operations["health"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/health/ready": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * OBS-002: readiness — 200 only when all dependencies (Postgres + Redis)
+         *     are reachable, 503 otherwise (the container stays alive). Use this for
+         *     monitoring / load-balancer routing that wants dependency status.
+         */
+        get: operations["health_ready"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/api-keys": {
         parameters: {
             query?: never;
@@ -85,6 +129,23 @@ export interface paths {
         };
         /** Platform admin event query — no app_id scoping, all events visible. */
         get: operations["list_events_admin"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/events/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** STATS-001: events counted by hour, so a chart does not have to download them. */
+        get: operations["activity"];
         put?: never;
         post?: never;
         delete?: never;
@@ -165,6 +226,26 @@ export interface paths {
         get: operations["get_security_settings"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/security-settings/test-email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Proves that the platform's mail server works. Only to the caller's own
+         *     address, so it cannot be used to write to anyone else.
+         */
+        post: operations["send_platform_test_email"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1591,7 +1672,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * The page a plain link in a broadcast opens when the list has no
+         *     `unsubscribe_url` of its own. It only shows a button: a GET that
+         *     unsubscribed would let a mail scanner pre-fetching links remove everyone.
+         */
+        get: operations["unsubscribe_page"];
         put?: never;
         post: operations["unsubscribe_from_list"];
         delete?: never;
@@ -1707,6 +1793,25 @@ export interface components {
     schemas: {
         /** @enum {string} */
         AccountStatus: "unverified" | "active" | "locked" | "blocked" | "banned" | "deleted";
+        /** @description What happened in one hour. Hours without events are left out. */
+        ActivityHour: {
+            /** Format: int64 */
+            failures: number;
+            /**
+             * Format: date-time
+             * @description Start of the hour, UTC.
+             */
+            hour: string;
+            /** Format: int64 */
+            logins: number;
+            /** Format: int64 */
+            refreshes: number;
+            /**
+             * Format: int64
+             * @description Every event of the hour, the three above included.
+             */
+            total: number;
+        };
         /** @enum {string} */
         ActorKind: "human" | "service_account" | "agent";
         AdminSessionSummary: {
@@ -2373,6 +2478,10 @@ export interface components {
             q?: string | null;
             status?: null | components["schemas"]["AccountStatus"];
         };
+        Liveness: {
+            status: string;
+            version: string;
+        };
         LoginRequest: {
             email: string;
             password: string;
@@ -2592,6 +2701,15 @@ export interface components {
             id: string;
             /** @description Always `pending`: delivery happens in the background. */
             status: string;
+        };
+        Readiness: {
+            /** @description `ok` or `down`. */
+            db: string;
+            /** @description `ok` or `down`. */
+            redis: string;
+            /** @description `ok` or `degraded`. */
+            status: string;
+            version: string;
         };
         RecoveryCodesResponse: {
             recovery_codes: string[];
@@ -3068,6 +3186,55 @@ export interface operations {
             };
         };
     };
+    health: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The process is running */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Liveness"];
+                };
+            };
+        };
+    };
+    health_ready: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Postgres and Redis answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Readiness"];
+                };
+            };
+            /** @description One of them does not */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Readiness"];
+                };
+            };
+        };
+    };
     list_api_keys: {
         parameters: {
             query?: {
@@ -3208,6 +3375,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EventRecord"][];
+                };
+            };
+            /** @description Not platform admin */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    activity: {
+        parameters: {
+            query?: {
+                ecosystem_id?: string | null;
+                app_id?: string | null;
+                user_id?: string | null;
+                /** @description How far back, 1 to 90. 14 when missing. */
+                days?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Events per hour, oldest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityHour"][];
                 };
             };
             /** @description Not platform admin */
@@ -3384,6 +3584,47 @@ export interface operations {
             };
             /** @description Not platform admin */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    send_platform_test_email: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The mail server took the message */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestEmailResponse"];
+                };
+            };
+            /** @description No mail server is set, or what it answered */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not platform admin */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 5 every 10 minutes */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7808,6 +8049,36 @@ export interface operations {
             };
             /** @description Rate limited */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    unsubscribe_page: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The unsubscribe token from a broadcast */
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page with one button; opening it changes nothing */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": string;
+                };
+            };
+            /** @description Not a token */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
