@@ -6,7 +6,7 @@
     "license": {
       "name": "Proprietary"
     },
-    "version": "0.2.0"
+    "version": "0.3.0"
   },
   "paths": {
     "/.well-known/jwks.json": {
@@ -164,10 +164,13 @@
             }
           },
           "400": {
-            "description": "Invalid scopes or missing fields"
+            "description": "Invalid scopes, email, pool or app"
           },
           "403": {
             "description": "Not platform admin"
+          },
+          "409": {
+            "description": "That email already has an account in the pool"
           }
         },
         "security": [
@@ -356,6 +359,131 @@
         ]
       }
     },
+    "/v1/admin/platform-admins": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Everyone who can administer the platform.",
+        "operationId": "list_platform_admins",
+        "responses": {
+          "200": {
+            "description": "Platform admins, oldest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PlatformAdminResponse"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not platform admin"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Gives someone the platform. They set their own password with a code that\nonly their mailbox receives, so nobody else ever knows it. Asking again for\nsomeone still pending sends a new code.",
+        "operationId": "invite_platform_admin",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InviteAdminRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Invited. The code lasts 3 days and goes to /v1/auth/reset-password",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvitedAdminResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid email"
+          },
+          "403": {
+            "description": "Not platform admin"
+          },
+          "409": {
+            "description": "Already a platform admin"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/admin/platform-admins/{user_id}": {
+      "patch": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Takes the platform away from someone, with their open sessions, or gives it\nback. Nobody can do it to themselves, so there is always one admin left.",
+        "operationId": "update_platform_admin",
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "description": "User ID of the admin",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateAdminRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Updated"
+          },
+          "403": {
+            "description": "Not platform admin"
+          },
+          "404": {
+            "description": "Not a platform admin"
+          },
+          "409": {
+            "description": "Your own access"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/v1/admin/scopes": {
       "get": {
         "tags": [
@@ -370,6 +498,34 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ScopesResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not platform admin"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/admin/security-settings": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "get_security_settings",
+        "responses": {
+          "200": {
+            "description": "Limits and switches in force",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SecuritySettingsResponse"
                 }
               }
             }
@@ -804,6 +960,56 @@
         ]
       }
     },
+    "/v1/admin/users/{id}/password-reset": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Emails the user a code to choose a new password. The admin never sees it.",
+        "operationId": "admin_send_password_reset",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "User ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendPasswordResetRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Sent to the address on file. The code lasts 24 hours"
+          },
+          "400": {
+            "description": "The user is not in that app, or the app is missing"
+          },
+          "403": {
+            "description": "Not platform admin"
+          },
+          "404": {
+            "description": "No such user"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/v1/admin/users/{id}/sessions": {
       "get": {
         "tags": [
@@ -862,6 +1068,85 @@
           },
           "403": {
             "description": "Not platform admin"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Signs someone out of every app of their pool.",
+        "operationId": "admin_revoke_user_sessions",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "User ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "How many were open",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevokedSessionsResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not platform admin"
+          },
+          "404": {
+            "description": "No such user"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/admin/users/{id}/unlock": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Lifts the wait after too many wrong passwords or codes. It does not touch a\nblock or a ban.",
+        "operationId": "admin_unlock_user",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "User ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Can sign in again"
+          },
+          "403": {
+            "description": "Not platform admin"
+          },
+          "404": {
+            "description": "No such user"
           }
         },
         "security": [
@@ -2708,11 +2993,36 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "1 to 500, 500 by default.",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
           }
         ],
         "responses": {
           "200": {
-            "description": "Members of the app",
+            "description": "Members of the app, newest first. X-Total-Count has them all",
             "content": {
               "application/json": {
                 "schema": {
@@ -3881,10 +4191,13 @@
             "description": "Invalid URL or too many event types, or no encryption key configured"
           },
           "403": {
-            "description": "Not platform admin, and not app:user_manage on this app"
+            "description": "Not platform admin, and no webhooks:manage on this app"
           },
           "404": {
             "description": "App not found"
+          },
+          "409": {
+            "description": "The app already has 10"
           }
         },
         "security": [
@@ -4223,7 +4536,7 @@
         "tags": [
           "management"
         ],
-        "summary": "PROVISION-DELETE-001: hard-delete an app for wizard cleanup. Refuses if\nthe app still has memberships, sessions, API keys, or events (409) —\nthose must be removed first (protects against deleting a live app).",
+        "summary": "PROVISION-DELETE-001: hard-delete an app for wizard cleanup. 409 as soon as\nanything belongs to it: a live app is disabled, never deleted.",
         "operationId": "delete_app",
         "parameters": [
           {
@@ -4248,7 +4561,7 @@
             "description": "App not found"
           },
           "409": {
-            "description": "App has dependent memberships/sessions/keys/events"
+            "description": "Something belongs to the app"
           }
         },
         "security": [
@@ -5135,7 +5448,14 @@
             "description": "Validation error, or an invalid or expired invite_token"
           },
           "403": {
-            "description": "registration_mode keeps the door shut: `registration is closed`, `registration requires an invitation` or `registration is by waitlist`"
+            "description": "registration_mode keeps the door shut: `registration is closed`, `registration requires an invitation` or `registration is by waitlist`. Or the account was created and the app requires a second factor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefused"
+                }
+              }
+            }
           },
           "429": {
             "description": "Rate limited"
@@ -6393,6 +6713,13 @@
           }
         }
       },
+      "AdminStatus": {
+        "type": "string",
+        "enum": [
+          "active",
+          "disabled"
+        ]
+      },
       "ApiKeyResponse": {
         "type": "object",
         "required": [
@@ -6720,13 +7047,15 @@
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "description": "Only in sessions from before 0.3; use `country_code`."
           },
           "country_code": {
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "description": "ISO 3166, such as `MX`."
           },
           "device_id": {
             "type": [
@@ -8023,6 +8352,29 @@
           }
         }
       },
+      "InviteAdminRequest": {
+        "type": "object",
+        "required": [
+          "email"
+        ],
+        "properties": {
+          "email": {
+            "type": "string"
+          }
+        }
+      },
+      "InvitedAdminResponse": {
+        "type": "object",
+        "required": [
+          "user_id"
+        ],
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
       "JoinWaitlistRequest": {
         "type": "object",
         "required": [
@@ -8696,6 +9048,48 @@
           }
         }
       },
+      "PlatformAdminResponse": {
+        "type": "object",
+        "required": [
+          "user_id",
+          "email",
+          "status",
+          "pending",
+          "mfa_enabled",
+          "created_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "email": {
+            "type": "string"
+          },
+          "last_login_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "mfa_enabled": {
+            "type": "boolean"
+          },
+          "pending": {
+            "type": "boolean",
+            "description": "Still has to set a password with the emailed code."
+          },
+          "status": {
+            "type": "string",
+            "description": "`active` or `disabled`."
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
       "PublicFormResponse": {
         "type": "object",
         "required": [
@@ -9154,6 +9548,19 @@
           }
         }
       },
+      "RevokedSessionsResponse": {
+        "type": "object",
+        "required": [
+          "revoked"
+        ],
+        "properties": {
+          "revoked": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
       "ScopesResponse": {
         "type": "object",
         "required": [
@@ -9166,6 +9573,49 @@
               "type": "string"
             },
             "description": "The catalog of scopes a service-account API key may be granted."
+          }
+        }
+      },
+      "SecuritySettingsResponse": {
+        "type": "object",
+        "description": "What this Core enforces. Set through its environment, so it is read-only.",
+        "required": [
+          "access_token_seconds",
+          "app_sessions",
+          "platform_sessions",
+          "platform_mfa_required",
+          "breached_password_check",
+          "block_disposable_emails",
+          "secrets_key",
+          "platform_email"
+        ],
+        "properties": {
+          "access_token_seconds": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "app_sessions": {
+            "$ref": "#/components/schemas/SessionLifetime"
+          },
+          "block_disposable_emails": {
+            "type": "boolean"
+          },
+          "breached_password_check": {
+            "type": "boolean"
+          },
+          "platform_email": {
+            "type": "boolean",
+            "description": "The platform's own mail server is set. Without it only apps with a\nprovider of their own send emails."
+          },
+          "platform_mfa_required": {
+            "type": "boolean"
+          },
+          "platform_sessions": {
+            "$ref": "#/components/schemas/SessionLifetime"
+          },
+          "secrets_key": {
+            "type": "boolean",
+            "description": "`SECRETS_ENCRYPTION_KEY` is set: second factors, webhooks and email\nproviders can be stored."
           }
         }
       },
@@ -9243,6 +9693,36 @@
             "propertyNames": {
               "type": "string"
             }
+          }
+        }
+      },
+      "SendPasswordResetRequest": {
+        "type": "object",
+        "properties": {
+          "app_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "The app that sends the email, one the user belongs to. Omitted for a\nplatform admin."
+          }
+        }
+      },
+      "SessionLifetime": {
+        "type": "object",
+        "required": [
+          "idle_hours",
+          "absolute_hours"
+        ],
+        "properties": {
+          "absolute_hours": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "idle_hours": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },
@@ -9651,6 +10131,17 @@
           },
           "token_type": {
             "type": "string"
+          }
+        }
+      },
+      "UpdateAdminRequest": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/AdminStatus"
           }
         }
       },
