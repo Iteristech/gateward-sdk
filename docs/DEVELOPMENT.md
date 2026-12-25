@@ -54,8 +54,8 @@ pnpm typecheck && pnpm test && pnpm build
 `gen:contract` ejecuta el binario `dump_openapi` del Core con cargo, así que necesita
 `../gateward-core` clonado al lado y en la rama `main` actualizada. No necesita un Core
 corriendo. `pnpm gen:types` regenera solo los tipos a partir del `openapi.json` actual.
-Regenerado el 2026-12-25 con el Core 0.5.1 (97 paths): solo suma rutas, y ninguna es
-de la superficie del SDK. Regenerar no es por sí solo un release: ver
+Regenerado el 2026-12-25 con el Core 0.6.0 (97 paths): solo suma `email_locale` a las apps,
+que es de administración. Regenerar no es por sí solo un release: ver
 [GUIDES/RELEASING.md](./GUIDES/RELEASING.md).
 
 ## Ramas y PR

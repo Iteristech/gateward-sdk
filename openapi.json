@@ -6,7 +6,7 @@
     "license": {
       "name": "Proprietary"
     },
-    "version": "0.5.1"
+    "version": "0.6.0"
   },
   "paths": {
     "/.well-known/jwks.json": {
@@ -7125,7 +7125,8 @@
           "require_email_verification",
           "registration_mode",
           "waitlist_confirm_email",
-          "mfa_policy"
+          "mfa_policy",
+          "email_locale"
         ],
         "properties": {
           "allowed_origins": {
@@ -7137,6 +7138,10 @@
           "ecosystem_id": {
             "type": "string",
             "format": "uuid"
+          },
+          "email_locale": {
+            "$ref": "#/components/schemas/EmailLocale",
+            "description": "Language of the built-in emails. The app's own templates are looked up in it first."
           },
           "environment": {
             "type": "string"
@@ -7553,6 +7558,17 @@
             "type": "string",
             "format": "uuid"
           },
+          "email_locale": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/EmailLocale",
+                "description": "EMAIL-002. Omitted means `en`."
+              }
+            ]
+          },
           "environment": {
             "type": "string"
           },
@@ -7891,6 +7907,14 @@
             "type": "string"
           }
         }
+      },
+      "EmailLocale": {
+        "type": "string",
+        "description": "EMAIL-002: the language of the emails Gateward writes for an app.",
+        "enum": [
+          "en",
+          "es"
+        ]
       },
       "EmailProviderResponse": {
         "type": "object",
@@ -9545,7 +9569,7 @@
         "properties": {
           "body_text": {
             "type": "string",
-            "description": "Plain text. For `verification`, `password_reset`, `email_change` and\n`invitation` it must contain `{{token}}`, or the email would carry no code."
+            "description": "Plain text. For `verification`, `password_reset`, `email_change` and\n`invitation` it must contain `{{token}}`, or the email would carry no code.\n`{{app}}` is the name of the app."
           },
           "subject": {
             "type": "string",
@@ -10448,6 +10472,16 @@
             "items": {
               "type": "string"
             }
+          },
+          "email_locale": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/EmailLocale"
+              }
+            ]
           },
           "environment": {
             "type": [

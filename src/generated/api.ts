@@ -1900,6 +1900,8 @@ export interface components {
             allowed_origins: string[];
             /** Format: uuid */
             ecosystem_id: string;
+            /** @description Language of the built-in emails. The app's own templates are looked up in it first. */
+            email_locale: components["schemas"]["EmailLocale"];
             environment: string;
             /** Format: uuid */
             id: string;
@@ -2041,6 +2043,7 @@ export interface components {
             allowed_origins?: string[];
             /** Format: uuid */
             ecosystem_id: string;
+            email_locale?: null | components["schemas"]["EmailLocale"];
             environment?: string;
             identity_mode: components["schemas"]["IdentityMode"];
             /** Format: uuid */
@@ -2148,6 +2151,11 @@ export interface components {
             name: string;
             status: string;
         };
+        /**
+         * @description EMAIL-002: the language of the emails Gateward writes for an app.
+         * @enum {string}
+         */
+        EmailLocale: "en" | "es";
         EmailProviderResponse: {
             /** Format: uuid */
             app_id: string;
@@ -2691,6 +2699,7 @@ export interface components {
             /**
              * @description Plain text. For `verification`, `password_reset`, `email_change` and
              *     `invitation` it must contain `{{token}}`, or the email would carry no code.
+             *     `{{app}}` is the name of the app.
              */
             body_text: string;
             /** @description One line. May use `{{placeholders}}`. */
@@ -3005,6 +3014,7 @@ export interface components {
         /** @description Every field optional: a PATCH only touches what it names. */
         UpdateAppRequest: {
             allowed_origins?: string[] | null;
+            email_locale?: null | components["schemas"]["EmailLocale"];
             environment?: string | null;
             mfa_policy?: null | components["schemas"]["MfaPolicy"];
             name?: string | null;
