@@ -4,7 +4,12 @@ export { GatewardAuth, type GatewardAuthOptions } from "./auth/client.js";
 // AuthSession is the reusable token-lifecycle base (auto-refresh, single-flight,
 // 401 retry, logout, authedRequest). Extend it to build an admin/platform
 // client outside this package without shipping admin surface to integrators.
-export { AuthSession, type SessionOptions } from "./core/session.js";
+export {
+  AuthSession,
+  type EnrollMfaOptions,
+  type LogoutOptions,
+  type SessionOptions,
+} from "./core/session.js";
 export type {
   AuthEvent,
   AuthStateChange,
@@ -14,7 +19,7 @@ export {
   createAuthedFetch,
   type AuthedFetchOptions,
 } from "./core/authed-fetch.js";
-export { GatewardError } from "./core/errors.js";
+export { GatewardError, MfaRequiredError } from "./core/errors.js";
 export {
   MemoryStorage,
   createWebStorage,
@@ -28,6 +33,7 @@ export {
   withSessionMarker,
   type SessionMarkerOptions,
 } from "./core/session-marker.js";
+export { safeNext } from "./core/safe-next.js";
 export {
   HttpClient,
   type RequestHooks,
@@ -39,6 +45,7 @@ export {
   JwtVerifier,
   decodeClaims,
   type VerifyOptions,
+  type VerifyTokenOptions,
 } from "./jwt/verify.js";
 export {
   checkPassword,
@@ -57,6 +64,9 @@ export type {
   PasswordPolicy,
   GatewardClaims,
   GatewardUser,
+  MfaEnrollment,
+  MfaPolicy,
+  MfaStatus,
   MembershipResponse,
   MembershipRole,
   TokenResponse,

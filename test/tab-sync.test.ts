@@ -7,7 +7,7 @@ import {
   type AuthStateChange,
   type TokenSet,
 } from "../src/index.js";
-import { stubFetch, fakeAccessToken } from "./helpers.js";
+import { stubFetch, fakeAccessToken, memoryArea } from "./helpers.js";
 
 const BASE = "https://core.test";
 const APP = "app-123";
@@ -15,27 +15,12 @@ const KEY = "gateward.tokens";
 
 const future = () => Math.floor(Date.now() / 1000) + 900;
 
-function tokens(refresh: string): TokenSet {
+function tokens(refresh: string, sub = "u1"): TokenSet {
   return {
-    accessToken: fakeAccessToken(future(), [refresh]),
+    accessToken: fakeAccessToken(future(), [refresh], { sub }),
     refreshToken: refresh,
     expiresAt: future(),
   };
-}
-
-/** jsdom here exposes no localStorage, and the SDK takes an explicit area. */
-function memoryArea(): Storage {
-  const map = new Map<string, string>();
-  return {
-    get length() {
-      return map.size;
-    },
-    key: (i: number) => [...map.keys()][i] ?? null,
-    getItem: (k: string) => map.get(k) ?? null,
-    setItem: (k: string, v: string) => void map.set(k, v),
-    removeItem: (k: string) => void map.delete(k),
-    clear: () => map.clear(),
-  } as Storage;
 }
 
 /** jsdom's StorageEvent constructor rejects a non-jsdom `storageArea`, so
@@ -99,6 +84,14 @@ describe("cross-tab sync", () => {
     fromOtherTab(area, tokens("r2"), tokens("r1"));
 
     expect(seen.map((c) => c.event)).toEqual(["token_refreshed"]);
+  });
+
+  it("reports a different user from another tab as signed_in", () => {
+    const { seen, area } = session();
+
+    fromOtherTab(area, tokens("r2", "u2"), tokens("r1", "u1"));
+
+    expect(seen.map((c) => c.event)).toEqual(["signed_in"]);
   });
 
   it("ignores a rewrite of the same pair", () => {

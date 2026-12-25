@@ -13,11 +13,13 @@ OpenAPI** (`GET /api-docs/openapi.json`), no a mano.
 - `@gateward/sdk/next` — gating SSR por cookie marcadora (Next middleware, Remix,
   SvelteKit: solo usa Request/Response estándar).
 
-> **Alcance:** este SDK cubre la superficie de **cliente/integrador** solamente. Las
-> operaciones de **admin/control-plane** (gestión de ecosystems, usuarios, api keys, ver
-> todos los eventos) **no** viven acá — son del dashboard admin, construidas sobre el
-> primitivo `AuthSession` que este paquete exporta. Así ningún integrador hereda superficie
-> admin.
+> **Alcance:** este SDK cubre la superficie de **cliente/integrador**. Con API key,
+> `@gateward/sdk/server` también cubre la gestión de acceso de **una app**: invitaciones, lista
+> de espera, miembros y roles, listas de correo, notificaciones, formularios y los eventos de
+> esa app. Lo que queda fuera es el **control-plane** (ecosystems, identity pools, apps, api
+> keys, proveedores de email, webhooks y los eventos de todos los ecosystems): es del dashboard
+> admin, construido sobre el primitivo `AuthSession` que este paquete exporta. Así ningún
+> integrador hereda superficie de plataforma.
 
 ## Instalación
 
@@ -26,7 +28,7 @@ Cada tag `vX.Y.Z` crea un GitHub Release con el tarball ya compilado. Se instala
 URL, sin clonar ni compilar:
 
 ```bash
-pnpm add https://github.com/Iteristech/gateward-sdk/releases/download/v0.1.0/gateward-sdk-0.1.0.tgz
+pnpm add https://github.com/Iteristech/gateward-sdk/releases/download/v0.3.0/gateward-sdk-0.3.0.tgz
 ```
 
 Para desarrollar el SDK junto a una app, el repo clonado al lado, como hacen el dashboard y el demo:
@@ -77,7 +79,15 @@ const sessions = await auth.listSessions();
 await auth.revokeSession(sessions[0].id);
 await auth.revokeAllSessions(); // cerrar en todos lados, menos acá
 
-await auth.logout(); // revoca en el server y limpia el storage (best-effort)
+await auth.logout(); // revoca en el server y limpia el storage
+```
+
+`logout()` renueva el access token si ya expiró, para que el Core pueda revocar la sesión.
+Siempre cierra la sesión local y no lanza si el server falla: para saber que la sesión quedó
+viva allá (sin red, 5xx), pasa `onRevokeError`. En React ese fallo llega a `error`.
+
+```ts
+await auth.logout({ onRevokeError: (err) => report(err) });
 ```
 
 `GatewardAuth` guarda el par de tokens en un `TokenStorage` pluggable
@@ -117,13 +127,13 @@ const off = auth.onAuthStateChange(({ event, tokens }) => {
 
 | Evento | Cuándo |
 |---|---|
-| `signed_in` | `login()` persistió un par nuevo |
+| `signed_in` | `login()` persistió un par nuevo, u otra pestaña entró (también con otro usuario) |
 | `token_refreshed` | el par rotó (mismo usuario) |
 | `signed_out` | `logout()` explícito |
 | `session_expired` | el refresh token murió del lado del server — la sesión local ya está borrada |
 
 `session_expired` está separado de `signed_out` a propósito: el primero es el
-server tirando la sesión bajo los pies de la app (redirigí ya), el segundo es
+server tirando la sesión bajo los pies de la app (redirige ya), el segundo es
 el usuario yéndose. Sin esta señal el SDK limpia el storage en silencio y la UI
 sigue pintando una sesión que no existe.
 
@@ -132,6 +142,12 @@ Un listener que tira error queda aislado: no rompe el pipeline de tokens.
 Con `createWebStorage()` los eventos también llegan **desde otras pestañas**:
 si el usuario cierra sesión en una, las demás se enteran. Se apaga con
 `syncTabs: false`.
+
+Las pestañas también **se turnan para refrescar** (`navigator.locks`): el refresh token
+sirve una sola vez, y dos pestañas usando el mismo matarían la sesión. En `http://` sin
+localhost el navegador no ofrece locks; ahí el SDK relee el storage antes de dar la sesión por
+muerta, pero dos refresh a la vez siguen siendo posibles. Un `TokenStorage` propio que
+compartan varias pestañas debe definir `lockName`.
 
 ### Llamar a tu propia API
 
@@ -168,7 +184,7 @@ sesiones, y un **`X-Gateward-Timezone`** (IANA, detectado vía `Intl`). Controla
 
 ## React
 
-`react` es un **peer dependency opcional**: solo hace falta si importás este
+`react` es un **peer dependency opcional**: solo hace falta si importas este
 subpath.
 
 ```tsx
@@ -182,7 +198,8 @@ import { GatewardProvider, useAuth } from "@gateward/sdk/react";
 </GatewardProvider>;
 
 function Nav() {
-  const { user, status, isAuthenticated, login, logout, error } = useAuth();
+  const { user, status, isAuthenticated, login, logout, error, sessionError, refreshUser } = useAuth();
+  if (sessionError) return <Retry onClick={() => refreshUser().catch(() => {})} />; // sin red o 5xx: no es "sin sesión"
   if (status === "loading") return <Spinner />;      // ver nota abajo
   if (!isAuthenticated) return <LoginForm onSubmit={login} error={error} />;
   return <span>{String(user!.metadata.display_name ?? user!.email)}</span>;
@@ -190,15 +207,17 @@ function Nav() {
 ```
 
 Pasá `config` (el provider construye el cliente) o `auth` (un `GatewardAuth`
-que ya tenés, para compartirlo con código fuera de React).
+que ya tienes, para compartirlo con código fuera de React).
 
 | Del contexto | Qué es |
 |---|---|
 | `status` | `"loading"` \| `"authenticated"` \| `"unauthenticated"` |
 | `user` | `GatewardUser \| null` |
 | `isAuthenticated` | atajo de `status === "authenticated"` |
-| `error` | último fallo de `login`/`register`/`logout`; se limpia al reintentar |
+| `error` | último fallo de `login`/`register`/`logout`; se limpia al reintentar. Incluye `sessionError` |
+| `sessionError` | `Error \| null`: no se pudo comprobar la sesión (red, 5xx). `status` sigue en `loading` |
 | `login`, `register`, `logout`, `refreshUser` | acciones |
+| `mfaChallenge`, `recoveryCodes` y sus acciones | el segundo factor al entrar: [En React](#en-react) |
 | `auth` | el cliente, como escape hatch |
 
 **`loading` importa.** Es la ventana de bootstrap: al montar, el provider
@@ -206,9 +225,10 @@ consulta `/v1/auth/me`. Tratar "todavía no hay user" como "no logueado" hace
 que la pantalla de login parpadee en cada reload.
 
 Un 401 en el bootstrap es el camino normal de "no hay sesión" y **no** llena
-`error`. Cualquier otro fallo (500, red) sí queda en `error` y no se disfraza
-de "deslogueado" — si no, un blip del backend te manda una sesión válida a
-`/login`.
+`error`. Cualquier otro fallo (500, red) deja `status` en `loading` y el motivo en
+`sessionError`: la sesión puede seguir siendo válida, así que no mandes al usuario a
+`/login`. Ofrece reintentar con `refreshUser()`; si no miras `sessionError`, tu app se
+queda en el spinner hasta recargar.
 
 `onSessionExpired` corre **solo** cuando el server tira la sesión (refresh
 token muerto), no en un `logout()` explícito. Es donde una app Next hace su
@@ -226,7 +246,7 @@ La solución es una **cookie marcadora no secreta**: no lleva credencial, solo
 el hecho de que existe una sesión.
 
 ```ts
-// donde creás el cliente
+// donde creas el cliente
 const auth = new GatewardAuth({
   baseUrl, appId,
   storage: withSessionMarker(createWebStorage()),
@@ -251,17 +271,150 @@ Devuelve `undefined` cuando el request debe seguir. `protect` acepta una lista
 de prefijos (por segmento: `/dashboard` **no** matchea `/dashboard-public`) o
 un predicado propio. Un visitante deslogueado en ruta protegida va a
 `loginPath` con `?next=<ruta original>`; uno logueado que abre el login va a
-`authenticatedHome`.
+`authenticatedHome`. `loginPath` nunca se protege, así que `protect: ["/"]` no entra en
+bucle; tus otras pantallas públicas (registro, recuperar contraseña) sí quedan protegidas
+con `"/"`: exclúyelas con un predicado.
+
+El `?next=` que llega al login lo puede escribir cualquiera en un enlace. Pásalo por
+`safeNext()` antes de navegar: devuelve la ruta si es de tu sitio, o el respaldo si no.
+
+```ts
+import { safeNext } from "@gateward/sdk"; // también en "@gateward/sdk/next"
+
+router.push(safeNext(searchParams.get("next"), "/dashboard"));
+```
 
 > ⚠ **Esto no es autenticación.** Es una optimización de render: decide si el
 > server se molesta en pintar el layout autenticado. La cookie es falsificable
 > y no contiene credencial, así que falsificarla solo consigue una shell vacía
 > — toda llamada a datos sigue necesitando un token real y responde 401 sin él.
-> Autorizá en tu API, nunca acá.
+> Autoriza en tu API, nunca acá.
 
 `@gateward/sdk/next` no importa nada de `next`: habla solo `Request`/`Response`
 estándar, así que el mismo helper sirve en un loader de Remix, en hooks de
 SvelteKit o en Hono. Para casos a mano está `hasSessionMarker(cookieHeader)`.
+
+## Segundo factor (MFA)
+
+`login()` lanza `MfaRequiredError` cuando la contraseña es correcta y falta el segundo factor. Hasta
+que lo terminas no se guarda ninguna sesión. Este script de Node completo entra con o sin él:
+
+```js
+import { createInterface } from "node:readline/promises";
+import { GatewardAuth, MfaRequiredError } from "@gateward/sdk";
+
+const { GATEWARD_URL: baseUrl, GATEWARD_APP_ID: appId } = process.env;
+const auth = new GatewardAuth({ baseUrl, appId });
+const terminal = createInterface({ input: process.stdin, output: process.stdout });
+const ask = (label) => terminal.question(`${label}: `);
+
+try {
+  await auth.login(await ask("Correo"), await ask("Contraseña"));
+} catch (err) {
+  if (!(err instanceof MfaRequiredError)) throw err;
+  const { mfaToken, enrolled } = err;
+  if (enrolled) {
+    await auth.verifyMfa(mfaToken, await ask("Código")); // 6 dígitos o uno de recuperación
+  } else {
+    // La app lo exige y la cuenta no lo tiene: se activa aquí mismo.
+    const { secret } = await auth.enrollMfa({ mfaToken }); // otpauth_uri es lo que va en el QR
+    console.log("Agrega esta clave a tu app de códigos:", secret);
+    const codes = await auth.confirmMfa(await ask("Código"), { mfaToken });
+    console.log("Códigos de recuperación, no se vuelven a mostrar:", codes);
+  }
+}
+console.log("Entraste como", (await auth.getUser()).email);
+terminal.close();
+```
+
+Si `verifyMfa` o `confirmMfa` fallan, `err.status` dice qué hacer:
+
+| `status` | Qué pasó | Qué hacer |
+|---|---|---|
+| 400 | Código equivocado o ya usado | Pide otro; el mismo `mfaToken` sirve |
+| 401 | El reto venció (10 minutos) o cambió la contraseña | Vuelve a pedir la contraseña |
+| 429 | Demasiados intentos | Espera antes de seguir |
+
+- **Maneja `MfaRequiredError` aunque tu app no use MFA.** El factor es de la cuenta: quien lo activa en
+  otra app del mismo identity pool también lo necesita en la tuya.
+- Un 403 de `login()` que no es `MfaRequiredError` sigue siendo correo sin verificar.
+- `register()` lanza lo mismo en apps que entran sin verificar el correo. La cuenta ya quedó creada:
+  sigue desde el error, no registres de nuevo.
+- Guarda el `mfaToken` en memoria, nunca en una URL ni en un log. Dibuja el QR en tu app: `otpauth_uri`
+  lleva el secreto, así que no lo mandes a un servicio externo.
+- `signed_in` se emite antes de que `confirmMfa` devuelva los códigos de recuperación. Si navegas con
+  ese evento, espera a que la persona los guarde.
+
+Con la sesión abierta, para tu pantalla de seguridad:
+
+```ts
+const { enabled, recovery_codes_left, policy } = await auth.getMfaStatus(); // off | optional | required
+
+const { otpauth_uri } = await auth.enrollMfa({ password }); // 401: contraseña equivocada
+const codes = await auth.confirmMfa(code);
+const others = await auth.replaceRecoveryCodes(code); // los anteriores dejan de servir
+await auth.disableMfa(code); // 403 si la app lo exige
+```
+
+`getAppConfig()` trae la política de la app en `mfa_policy`. Cuando pasa a `required`, las sesiones
+abiertas sin segundo factor terminan en su siguiente refresh (`session_expired`).
+
+### En React
+
+`login` y `register` siguen rechazando con `MfaRequiredError`, pero no llena `error`: el provider guarda
+el reto en `mfaChallenge` y tu app muestra el paso que toca.
+
+```tsx
+function Gate({ children }: { children: ReactNode }) {
+  const { isAuthenticated, mfaChallenge, recoveryCodes, dismissRecoveryCodes } = useAuth();
+  if (recoveryCodes) return <SaveCodes codes={recoveryCodes} onDone={dismissRecoveryCodes} />;
+  if (mfaChallenge) return mfaChallenge.enrolled ? <CodeForm /> : <EnrollForm />;
+  return isAuthenticated ? children : <LoginForm />;
+}
+
+function CodeForm() {
+  const { verifyMfa, cancelMfa, error } = useAuth();
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        const code = String(new FormData(e.currentTarget).get("code"));
+        verifyMfa(code).catch(() => {}); // el fallo queda en `error`
+      }}
+    >
+      <input name="code" autoComplete="one-time-code" />
+      {error && <p>{error.message}</p>}
+      <button>Entrar</button>
+      <button type="button" onClick={cancelMfa}>Volver</button>
+    </form>
+  );
+}
+```
+
+- `EnrollForm` llama `enrollMfa()`, dibuja el QR y termina con `confirmMfa(code)`. Llama `enrollMfa()`
+  desde un botón, no desde un efecto: cada llamada cambia el secreto.
+- Pon `recoveryCodes` primero, como arriba. Al confirmar ya hay sesión, y sin eso la pantalla de los
+  códigos desaparece antes de que alguien los lea.
+- Si el reto vence (401), `mfaChallenge` vuelve a `null` y tu app regresa a la contraseña.
+- El reto vive en memoria: una recarga vuelve a la contraseña. Con el middleware de
+  [Next](#ssr--nextjs), muestra el código en la misma ruta del login: hasta terminar no hay cookie marcadora.
+- La pantalla de seguridad de quien ya entró usa el cliente: `auth.getMfaStatus()`, `auth.enrollMfa({ password })`.
+
+### En tu backend
+
+Para una acción delicada, pide que la sesión haya usado el segundo factor:
+
+```ts
+try {
+  const claims = await gw.verifyToken(token, { requireMfa: true });
+} catch (err) {
+  const needsMfa = (err as { claim?: string }).claim === "amr"; // token válido, falta el factor
+  return new Response(null, { status: needsMfa ? 403 : 401 });
+}
+```
+
+Un token sin `amr` se rechaza. Responde 403 y no 401: ante un 401, `createFetch()` renueva el token y
+reintenta, y eso no agrega el factor. Para otra audiencia, `{ audience: "<APP_ID>", requireMfa: true }`.
 
 ## Roles de app (miembros)
 
@@ -283,8 +436,8 @@ Tres cosas que muerden:
 - **Bootstrap.** El primer `app_admin` lo promueve un platform admin: dentro de
   la app todavía no hay nadie con `app:user_manage`. Es huevo-gallina inevitable.
 - **Desfase de scopes.** Los scopes se re-derivan en `/v1/auth/refresh`, así que
-  un recién promovido conserva los viejos hasta 15 min. Si cambiás **tu propio**
-  rol, `auth.setMemberRole()` fuerza el refresh por vos. Si lo cambia otro, el
+  un recién promovido conserva los viejos hasta 15 min. Si cambias **tu propio**
+  rol, `auth.setMemberRole()` fuerza el refresh por ti. Si lo cambia otro, el
   usuario ve el cambio en su próximo refresh.
 - **409 al degradar al último admin.** Un `app_admin` no puede dejar la app sin
   administradores; solo un platform admin puede. El SDK propaga el 409.
@@ -299,6 +452,7 @@ import { GatewardServer } from "@gateward/sdk/server";
 const gw = new GatewardServer({
   baseUrl: "https://gateward-api.iteris.tech",
   apiKey: process.env.GATEWARD_API_KEY!, // scope events:write / events:read_app
+  appId: "<APP_ID>", // audiencia que verifyToken exige
   issuer: "https://gateward-api.iteris.tech",
 });
 
@@ -316,13 +470,21 @@ await gw.updateUserMetadata("<USER_ID>", { tier: "gold" }); // shallow-merge
 const meta = await gw.getUserMetadata("<USER_ID>");
 
 // Verificación local del access token (ES256, sin llamar al Core).
-// audience = el app_id (o "gateward:platform" para tokens de admin).
-const claims = await gw.verifyToken(userAccessToken, "<APP_ID>");
+// Solo acepta tokens emitidos para tu appId.
+const claims = await gw.verifyToken(userAccessToken);
+// Otra audiencia: "gateward:platform" para tokens de admin, o una lista si atiendes varias apps.
+const any = await gw.verifyToken(userAccessToken, ["<APP_A>", "<APP_B>"]);
 ```
 
-La verificación descarga el JWKS una vez (`/.well-known/jwks.json`), lo cachea (TTL
-1h, igual que el `Cache-Control` del Core) y refetchea si aparece un `kid` desconocido
-(rotación de claves).
+Sin `appId` ni audiencia, `verifyToken` lanza: aceptaría tokens de cualquier app del Core. `issuer`
+es opcional y no se deduce de `baseUrl`; pásalo si conoces el `JWT_ISSUER` de tu Core.
+
+La verificación descarga el JWKS (`/.well-known/jwks.json`) y lo cachea 1 h, igual que el
+`Cache-Control` del Core. Un `kid` desconocido (rotación de claves) lo vuelve a pedir, como mucho
+una vez cada 30 s. Si el Core no responde, sigue con las últimas llaves hasta 24 h. Detalle en
+[`docs/ARCHITECTURE/VERIFY.md`](./docs/ARCHITECTURE/VERIFY.md).
+
+Los ids que pasas a los métodos se codifican en la ruta; `"."` y `".."` lanzan.
 
 ## Admin / control-plane
 
@@ -332,13 +494,14 @@ están en este SDK** — son del dashboard admin. Se construyen extendiendo el p
 single-flight, reintento 401, storage) y llamando `authedRequest(method, path, opts)`.
 Ver el módulo `src/lib/gateward/` del repo `gateward-dashboard`.
 
-> El browser hablando cross-origin con el Core necesita CORS: configurá
+> El browser hablando cross-origin con el Core necesita CORS: configura
 > `CORS_ALLOWED_ORIGINS` en el Core (HARDEN-001) con el origen del dashboard.
 
 ## Errores y observabilidad
 
 Toda respuesta no-2xx (o fallo de red) lanza `GatewardError` con `.status` y `.body`,
-más los helpers `.isUnauthorized` / `.isForbidden` / `.isRateLimited`.
+más los helpers `.isUnauthorized` / `.isForbidden` / `.isRateLimited`. `MfaRequiredError` es una
+subclase: [Segundo factor](#segundo-factor-mfa).
 
 Para logging/metrics, pasá `hooks` a cualquier cliente:
 
@@ -394,7 +557,7 @@ las reglas que fallan, sin round-trip. Es pre-chequeo de UX: el Core aplica las
 mismas reglas y manda.
 
 > Si el browser corre en un origin que no está en la allowlist del app, este
-> endpoint responde **403** como el resto. En desarrollo, registrá el puerto
+> endpoint responde **403** como el resto. En desarrollo, registra el puerto
 > local o vas a ver un 403 que parece un bug del SDK.
 
 ### Qué Core usa cada ambiente
@@ -430,7 +593,7 @@ mismos registros. Producción nunca se mezcla con eso.
 Cada app define su propia política (`password_policy` en el `AppResponse`), así
 que el Core rechaza con mensajes específicos — `password must contain digits
 only`, `...at least one uppercase letter`, `...at most 4 characters` — en vez
-del viejo "mínimo 8" genérico. Renderizá el mensaje del server, no uno propio:
+del viejo "mínimo 8" genérico. Renderiza el mensaje del server, no uno propio:
 
 ```ts
 try {
@@ -445,7 +608,7 @@ try {
 Si la app corre con `require_email_verification: false`, `register()` recibe el
 par de tokens, lo persiste y emite `signed_in` — el usuario queda logueado sin
 pasar por el correo. Con la verificación activa no hay sesión hasta que el
-email esté confirmado. **No asumas ninguno de los dos**: mirá `isAuthenticated`
+email esté confirmado. **No asumas ninguno de los dos**: mira `isAuthenticated`
 (o `status` en React) después del registro.
 
 ## Email y baja de cuenta
@@ -460,14 +623,15 @@ Tres cosas que conviene reflejar en la UI:
 
 - **`changeEmail` no dice si la dirección ya está ocupada.** Responde igual que
   si estuviera libre (anti-enumeración), así que un typo que cae en el correo de
-  otro se ve como éxito. Decile al usuario que el cambio solo aplica cuando
+  otro se ve como éxito. Dile al usuario que el cambio solo aplica cuando
   confirme **desde esa bandeja**.
 - **Confirmar el cambio revoca todas las sesiones del pool.** El SDK lo trata
-  como logout y limpia la sesión local: mandá al usuario a login con el email
+  como logout y limpia la sesión local: manda al usuario a login con el email
   nuevo.
 - **`deleteAccount` es por app.** Darse de baja de una no lo borra de las otras
   del ecosistema; la identidad se anonimiza recién cuando no le queda ninguna
-  membership.
+  membership. Responde 409 a quien es el único `app_admin` de la app, que antes
+  tiene que nombrar a otra persona, y 403 a una cuenta bloqueada.
 
 Las tres piden el password si la cuenta tiene uno — un access token robado no
 alcanza para una acción irreversible. Por eso mismo el SDK **no reintenta** un
@@ -615,7 +779,8 @@ bloqueadores conocidos: [`docs/GUIDES/MIGRATION.md`](./docs/GUIDES/MIGRATION.md)
 
 El *por qué* detrás del ciclo de sesión (eventos, cache de `getUser`, alcance
 del token en `createFetch`, cookie marcadora, sync entre pestañas) está en
-[`docs/ARCHITECTURE/SESSION.md`](./docs/ARCHITECTURE/SESSION.md).
+[`docs/ARCHITECTURE/SESSION.md`](./docs/ARCHITECTURE/SESSION.md); el de la verificación de
+tokens, en [`docs/ARCHITECTURE/VERIFY.md`](./docs/ARCHITECTURE/VERIFY.md).
 
 ## Regenerar tipos desde el contrato
 
@@ -624,7 +789,7 @@ contra el Core local:
 
 ```bash
 pnpm gen:contract   # corre el bin dump_openapi del Core → openapi.json → gen:types
-# o, si ya tenés openapi.json:
+# o, si ya tienes openapi.json:
 pnpm gen:types
 ```
 

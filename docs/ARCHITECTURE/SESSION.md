@@ -93,14 +93,20 @@ limpia su propio marcador sin que la app haga nada.
 > contiene credencial, así que falsificarla solo consigue una shell vacía — toda
 > llamada a datos sigue necesitando un token real y responde 401 sin él.
 
-Tres detalles que muerden, cada uno con test:
+Detalles que muerden, cada uno con test:
 
 - `clear()` escribe el nombre con valor vacío. Leer eso como "logueado" dejaría
   a un usuario deslogueado varado en una shell que no puede cargar nada.
 - Los prefijos de `protect` matchean por segmento: `/dashboard` protege
   `/dashboard/x` pero nunca `/dashboard-public`.
 - El `?next=` es path+query, jamás una URL absoluta, o la pantalla de login se
-  vuelve un open redirect.
+  vuelve un open redirect. Las barras iniciales se colapsan: `//evil.com/x` es una ruta en
+  el server y otro sitio al navegar. Quien lo lee usa `safeNext()`, porque el enlace lo pudo
+  escribir otro.
+- `loginPath` nunca se protege, o `protect: ["/"]` redirige el login a sí mismo.
+- Una cookie que sobrevive a sus tokens (el usuario vació el storage) hace bucle: el
+  middleware manda `/login` al home, y el home sin sesión vuelve a `/login`. Por eso leer un
+  storage vacío la borra.
 
 `@gateward/sdk/next` no importa nada de `next`: habla solo `Request`/`Response`
 estándar, así que el mismo helper sirve en Remix, SvelteKit o Hono. Se llama
@@ -118,7 +124,8 @@ El mapeo a eventos de sesión usa `oldValue`/`newValue` del evento:
 |---|---|
 | algo → nada | `signed_out` |
 | nada → algo | `signed_in` |
-| refresh token distinto | `token_refreshed` |
+| `sub` distinto | `signed_in` |
+| refresh token distinto, mismo `sub` | `token_refreshed` |
 | mismo par reescrito | nada |
 
 Distinguir el refresh del login importa: si un refresh de otra pestaña emitiera
@@ -132,6 +139,66 @@ propaga es una sorpresa desagradable, no una optimización opcional.
 envolverlo desactivaría el sync en silencio, y las dos cosas están pensadas para
 usarse juntas.
 
+## Un refresh a la vez entre pestañas
+
+El refresh token es de un solo uso: si el Core ve uno ya rotado, marca la sesión como
+comprometida. El single-flight de `AuthSession` solo cubre un cliente, y varias pestañas
+restauradas tras 15 minutos mandan el mismo token a la vez.
+
+`src/core/tab-lock.ts` toma un `navigator.locks` con el `lockName` del storage. Quien espera
+relee el par al entrar: si otra pestaña ya rotó, usa ese y no refresca. `createWebStorage()`
+define el nombre; `MemoryStorage` no lo necesita porque nadie más ve su par.
+
+Lo que el lock no cubre:
+
+- **Sin Web Locks** (`http://` sin localhost, navegadores viejos) no hay exclusión. Tras un
+  401 se esperan 500 ms y se relee el storage: si otra pestaña guardó un par nuevo, ese es el
+  bueno y la sesión no se borra. El Core sí pudo ver el token repetido.
+- **Una pestaña que no suelta el lock** (petición colgada) no bloquea a las demás: a los 10 s
+  siguen sin él.
+- **La respuesta perdida de un refresh** no se resuelve en el cliente: el par nuevo existe
+  solo en el Core. Necesita una ventana de gracia allá.
+
+El par se relee también antes de guardar. Si la sesión se cerró mientras el refresh estaba en
+vuelo, la respuesta se descarta: guardarla resucitaría la sesión. Y un reintento tras 401 se
+cancela si el `sub` guardado cambió, para no mandar la petición de un usuario con el token de otro.
+
+## `logout()` revoca con un token vigente
+
+`POST /v1/auth/logout` exige un access token válido, así que tras 15 minutos sin uso mandar el
+guardado daba 401 y la sesión seguía activa en el Core. Ahora pasa por `authedRequest`, que
+refresca primero.
+
+La sesión local se cierra siempre. Un fallo se reporta por `onRevokeError` en vez de lanzar:
+quien hace `await auth.logout()` y navega no debe quedarse a medias por un 503. Si el Core
+rechaza el refresh no hay nada que reportar, porque la sesión ya había terminado, y tampoco se
+emite `session_expired`: el usuario pidió salir.
+
+## Segundo factor
+
+`login()` lanza `MfaRequiredError` en vez de devolver un resultado distinto. Quien ya integra espera un
+`TokenSet` o un error, y así una app que no conoce el factor falla a la vista en lugar de seguir sin sesión.
+
+- **Los métodos viven en `AuthSession`**, no en `GatewardAuth`: el login de un cliente propio (un panel
+  de administración) también puede pedir el factor. `HttpClient` crea el error, así que sirve para cualquier endpoint.
+- **`verifyMfa` y `confirmMfa` guardan los tokens con `persist()`**, igual que `login()`: mismo storage,
+  misma cookie marcadora, mismo `signed_in`.
+- **`mfaToken` no es un campo enumerable del error, ni está en `body`.** Con `enrolled: false` alcanza
+  para activar el factor y entrar, y los reportes de errores suelen volcar los campos.
+- **`confirmMfa` con sesión renueva el token**, porque `amr` solo cambia al refrescar. Si esa renovación
+  falla se ignora: los códigos de recuperación no se vuelven a mostrar y perderlos es peor.
+
+En React, el reto se quita cuando ya se sabe quién entró, no al recibir los tokens: entre los dos momentos
+la app mostraría otra vez la contraseña. `recoveryCodes` vive en el provider porque al confirmar ya hay
+sesión y la pantalla de login se desmonta. Sobrevive a `session_expired`, pero no a `signed_out`: quien
+sale puede dejarle el equipo a otra persona.
+
+## Expiración con el reloj del dispositivo
+
+`expiresAt` se calcula al recibir el par, con `expires_in` y el reloj local. El `exp` del token
+es hora del server: con el reloj adelantado 15 minutos todo token parecía vencido y cada
+llamada refrescaba, hasta chocar con el rate limit del Core.
+
 ## Bootstrap del provider de React
 
 `status` arranca en `loading`, no en `unauthenticated`. Tratar "todavía no hay
@@ -140,9 +207,17 @@ mientras `/v1/auth/me` está en vuelo. Es el mismo `AuthStatus` de tres estados
 que las apps auditadas ya modelaban a mano.
 
 Un 401 en el bootstrap es el camino normal de "no hay sesión" y no llena
-`error`. Cualquier **otro** fallo (500, red) sí se registra y no se disfraza de
-"deslogueado" — si no, un blip del backend manda una sesión perfectamente válida
-a `/login`.
+`error`. Cualquier **otro** fallo (500, red) no dice nada de la sesión: `status` se
+queda en `loading` y el motivo va en `sessionError`. Marcarlo `unauthenticated`
+mandaba una sesión perfectamente válida a `/login`.
+
+No es un cuarto valor de `AuthStatus` porque rompería los `switch` exhaustivos y los
+`Record<AuthStatus, …>` de quien ya integra. `loading` es el valor honesto de los tres:
+todavía no se sabe. `refreshUser()` reintenta.
+
+Si ya hay un usuario en pantalla, que falle un `refreshUser()` no lo quita. Que falle la
+carga tras un `signed_in` sí: el usuario anterior ya no es el dueño de la sesión. Y solo la
+última consulta escribe estado, para que una respuesta tardía no pinte a quien ya salió.
 
 `onSessionExpired` corre solo cuando el server tira la sesión, nunca en un
 `logout()` explícito, así que una app que hace hard redirect ahí no navega dos

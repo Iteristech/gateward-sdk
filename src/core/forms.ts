@@ -1,4 +1,5 @@
 import type { HttpClient, RequestOptions } from "./http.js";
+import { route } from "./route.js";
 import type {
   FormAction,
   FormDefinition,
@@ -11,7 +12,7 @@ import type {
 // draws the inputs and the SDK moves the values. Nothing here renders UI.
 
 export function getForm(http: HttpClient, slug: string): Promise<PublicForm> {
-  return http.request<PublicForm>("GET", `/v1/forms/${slug}`);
+  return http.request<PublicForm>("GET", route`/v1/forms/${slug}`);
 }
 
 export interface SubmitFormOptions {
@@ -33,7 +34,7 @@ export async function submitForm(
   values: Record<string, string | boolean>,
   opts: SubmitFormOptions = {},
 ): Promise<void> {
-  await http.request<unknown>("POST", `/v1/forms/${slug}/submissions`, {
+  await http.request<unknown>("POST", route`/v1/forms/${slug}/submissions`, {
     ...(opts.bearer ? { bearer: opts.bearer } : {}),
     body: {
       values,
@@ -65,7 +66,7 @@ export function listForms(
   auth: RequestOptions,
   appId: string,
 ): Promise<FormDefinition[]> {
-  return http.request<FormDefinition[]>("GET", `/v1/apps/${appId}/forms`, auth);
+  return http.request<FormDefinition[]>("GET", route`/v1/apps/${appId}/forms`, auth);
 }
 
 export function getFormDefinition(
@@ -76,7 +77,7 @@ export function getFormDefinition(
 ): Promise<FormDefinition> {
   return http.request<FormDefinition>(
     "GET",
-    `/v1/apps/${appId}/forms/${slug}`,
+    route`/v1/apps/${appId}/forms/${slug}`,
     auth,
   );
 }
@@ -91,7 +92,7 @@ export function putForm(
 ): Promise<FormDefinition> {
   return http.request<FormDefinition>(
     "PUT",
-    `/v1/apps/${appId}/forms/${slug}`,
+    route`/v1/apps/${appId}/forms/${slug}`,
     {
       ...auth,
       body: {
@@ -119,7 +120,7 @@ export async function deleteForm(
   appId: string,
   slug: string,
 ): Promise<void> {
-  await http.request<void>("DELETE", `/v1/apps/${appId}/forms/${slug}`, auth);
+  await http.request<void>("DELETE", route`/v1/apps/${appId}/forms/${slug}`, auth);
 }
 
 export type SubmissionStatus = "new" | "read" | "replied" | "spam" | "archived";
@@ -133,7 +134,7 @@ export function listSubmissions(
 ): Promise<FormSubmission[]> {
   return http.request<FormSubmission[]>(
     "GET",
-    `/v1/apps/${appId}/forms/${slug}/submissions`,
+    route`/v1/apps/${appId}/forms/${slug}/submissions`,
     {
       ...auth,
       query: { status: query.status, limit: query.limit, offset: query.offset },
@@ -150,7 +151,7 @@ export function getSubmission(
 ): Promise<FormSubmission> {
   return http.request<FormSubmission>(
     "GET",
-    `/v1/apps/${appId}/forms/${slug}/submissions/${id}`,
+    route`/v1/apps/${appId}/forms/${slug}/submissions/${id}`,
     auth,
   );
 }
@@ -165,7 +166,7 @@ export function updateSubmission(
 ): Promise<FormSubmission> {
   return http.request<FormSubmission>(
     "PATCH",
-    `/v1/apps/${appId}/forms/${slug}/submissions/${id}`,
+    route`/v1/apps/${appId}/forms/${slug}/submissions/${id}`,
     { ...auth, body: { status } },
   );
 }
@@ -179,7 +180,7 @@ export async function deleteSubmission(
 ): Promise<void> {
   await http.request<void>(
     "DELETE",
-    `/v1/apps/${appId}/forms/${slug}/submissions/${id}`,
+    route`/v1/apps/${appId}/forms/${slug}/submissions/${id}`,
     auth,
   );
 }

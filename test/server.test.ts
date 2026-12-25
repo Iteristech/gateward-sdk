@@ -68,3 +68,27 @@ describe("GatewardServer user metadata", () => {
     expect(calls[0]!.body).toEqual({ metadata: { flag: true } });
   });
 });
+
+describe("ids in request paths", () => {
+  it("stay one segment whatever they contain", async () => {
+    const { fetch, calls } = stubFetch([{ json: { metadata: {} } }, { json: {} }]);
+    const server = new GatewardServer({ baseUrl: BASE, apiKey: KEY, fetch });
+
+    await server.getUserMetadata("../apps/x?y#z");
+    await server.getMember("a/b", "u1");
+
+    expect(calls.map((c) => c.url)).toEqual([
+      `${BASE}/v1/users/..%2Fapps%2Fx%3Fy%23z/metadata`,
+      `${BASE}/v1/apps/a%2Fb/members/u1`,
+    ]);
+  });
+
+  it.each([".", ".."])("reject %s, which the URL would resolve away", async (id) => {
+    const { fetch, calls } = stubFetch([]);
+    const server = new GatewardServer({ baseUrl: BASE, apiKey: KEY, fetch });
+
+    await expect(server.getUserMetadata(id)).rejects.toThrow(/not valid ids/);
+    await expect(server.revokeInvitation("a1", id)).rejects.toThrow(/not valid ids/);
+    expect(calls).toEqual([]);
+  });
+});

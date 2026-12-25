@@ -9,6 +9,7 @@ export {
   useUser,
   type AuthStatus,
   type GatewardContextValue,
+  type MfaChallenge,
 } from "./react/context.js";
 export {
   useForm,
