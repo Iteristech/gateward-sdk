@@ -198,7 +198,7 @@ export class GatewardAuth extends AuthSession {
    *
    *  Logs in only when the app runs with `require_email_verification: false`
    *  — then the Core returns tokens, this persists them and emits `signed_in`.
-   *  Check `isAuthenticated` rather than assuming either way.
+   *  Look for `access_token` in the answer rather than assuming either way.
    *  If that app requires a second factor it throws {@link MfaRequiredError}
    *  with the account already created: continue from there, don't retry. */
   async register(
