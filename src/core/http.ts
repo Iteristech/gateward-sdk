@@ -31,7 +31,7 @@ export interface RetryOptions {
   maxRetries?: number;
   /** Base backoff in ms; grows exponentially with jitter (default 200). */
   baseDelayMs?: number;
-  /** Upper bound per wait, also caps `Retry-After` (default 2000). */
+  /** Upper bound per wait (default 2000). A longer `Retry-After` is not retried. */
   maxDelayMs?: number;
 }
 
@@ -168,15 +168,9 @@ export class HttpClient {
 
       const parsed = await parseBody(res);
       if (!res.ok) {
-        if (this.canRetry(res.status, idempotent, attempt)) {
-          await this.waitBeforeRetry(
-            method,
-            path,
-            attempt,
-            res.status,
-            res.headers.get("retry-after"),
-            opts.signal,
-          );
+        const retryAfter = res.headers.get("retry-after");
+        if (this.canRetry(res.status, idempotent, attempt, retryAfter)) {
+          await this.waitBeforeRetry(method, path, attempt, res.status, retryAfter, opts.signal);
           continue;
         }
         const error = responseError(res.status, parsed);
@@ -189,9 +183,16 @@ export class HttpClient {
   }
 
   /** Idempotency-aware: 429 retries for any method (not processed); network
-   *  errors and 502/503/504 retry only for idempotent methods. */
-  private canRetry(status: number, idempotent: boolean, attempt: number): boolean {
+   *  errors and 502/503/504 retry only for idempotent methods. A longer
+   *  Retry-After than we wait means another try would only spend the limit. */
+  private canRetry(
+    status: number,
+    idempotent: boolean,
+    attempt: number,
+    retryAfter: string | null = null,
+  ): boolean {
     if (attempt >= this.retry.maxRetries) return false;
+    if ((parseRetryAfter(retryAfter) ?? 0) > this.retry.maxDelayMs) return false;
     if (status === 429) return true;
     return idempotent && (status === 0 || GATEWAY_STATUS.has(status));
   }
@@ -217,7 +218,7 @@ export class HttpClient {
 
   private retryDelay(attempt: number, retryAfter: string | null): number {
     const ra = parseRetryAfter(retryAfter);
-    if (ra !== undefined) return Math.min(ra, this.retry.maxDelayMs);
+    if (ra !== undefined) return ra;
     const exp = Math.min(
       this.retry.maxDelayMs,
       this.retry.baseDelayMs * 2 ** attempt,
