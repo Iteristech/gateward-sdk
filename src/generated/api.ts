@@ -209,6 +209,26 @@ export interface paths {
         patch: operations["patch_admin_metadata"];
         trace?: never;
     };
+    "/v1/admin/users/{id}/mfa": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * AUTH-014: for someone who lost the phone and the recovery codes. Check who
+         *     is asking first: from here on the password alone signs in.
+         */
+        delete: operations["admin_reset_mfa"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/users/{id}/sessions": {
         parameters: {
             query?: never;
@@ -1068,6 +1088,111 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/auth/mfa": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** AUTH-014: the caller's own second factor. */
+        get: operations["mfa_status"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/mfa/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** AUTH-014: turns the second factor on. */
+        post: operations["mfa_confirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/mfa/disable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** AUTH-014: turns the caller's second factor off. */
+        post: operations["mfa_disable"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/mfa/enroll": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * AUTH-014: starts turning on the second factor. It protects nothing until
+         *     `confirm` proves the person's app has the secret.
+         */
+        post: operations["mfa_enroll"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/mfa/recovery-codes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** AUTH-014: ten new recovery codes. The old ones stop working. */
+        post: operations["mfa_recovery_codes"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/mfa/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** AUTH-014: the second step of a sign-in. */
+        post: operations["mfa_verify"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/auth/platform-login": {
         parameters: {
             query?: never;
@@ -1547,6 +1672,11 @@ export interface components {
              */
             environment: string;
             identity_mode: components["schemas"]["IdentityMode"];
+            /**
+             * @description AUTH-014: `off` | `optional` | `required`. A client offers the second
+             *     factor in the account screen unless it is `off`.
+             */
+            mfa_policy: components["schemas"]["MfaPolicy"];
             name: string;
             /**
              * @description The exact rules `register`, `reset-password` and `change-password` will
@@ -1574,6 +1704,7 @@ export interface components {
             identity_mode: components["schemas"]["IdentityMode"];
             /** Format: uuid */
             identity_pool_id: string;
+            mfa_policy: components["schemas"]["MfaPolicy"];
             name: string;
             password_policy: components["schemas"]["PasswordPolicy"];
             redirect_urls: string[];
@@ -1636,6 +1767,20 @@ export interface components {
             os?: string | null;
             timezone?: string | null;
         };
+        CodeRequest: {
+            /** @description Six digits from the app, or a recovery code. */
+            code: string;
+        };
+        ConfirmRequest: {
+            /** @description The six digits the app shows. */
+            code: string;
+            mfa_token?: string | null;
+        };
+        ConfirmResponse: {
+            /** @description One use each, for when the phone is lost. Not shown again. */
+            recovery_codes: string[];
+            session?: null | components["schemas"]["TokenResponse"];
+        };
         ConfirmSubscriptionRequest: {
             token: string;
         };
@@ -1696,6 +1841,7 @@ export interface components {
             identity_mode: components["schemas"]["IdentityMode"];
             /** Format: uuid */
             identity_pool_id: string;
+            mfa_policy?: null | components["schemas"]["MfaPolicy"];
             name: string;
             password_policy?: null | components["schemas"]["PasswordPolicy"];
             redirect_urls?: string[];
@@ -1745,8 +1891,12 @@ export interface components {
         };
         /** @description The code is returned **once**, like an API key: only its hash is stored. */
         CreatedInvitationResponse: components["schemas"]["InvitationResponse"] & {
-            /** @description Pass it as `invite_token` to `POST /v1/auth/register`. */
-            token: string;
+            /**
+             * @description Pass it as `invite_token` to `POST /v1/auth/register`. `null` when it was
+             *     mailed and the app shares its identity pool: only the mailbox gets it, so
+             *     using it proves the address.
+             */
+            token?: string | null;
         };
         /**
          * @description The signing secret is returned **once**, at creation. Same contract as an
@@ -1835,6 +1985,18 @@ export interface components {
             status: string;
             /** Format: date-time */
             updated_at: string;
+        };
+        EnrollRequest: {
+            /** @description From the `mfa_required` response, to enroll in the middle of a sign-in. */
+            mfa_token?: string | null;
+            /** @description Required when the account has a password and the call carries a session. */
+            password?: string | null;
+        };
+        EnrollResponse: {
+            /** @description `otpauth://` address to show as a QR code. */
+            otpauth_uri: string;
+            /** @description Base32, for typing it into the app by hand. */
+            secret: string;
         };
         EventRecord: {
             /** Format: uuid */
@@ -1960,7 +2122,9 @@ export interface components {
             email: string;
             /**
              * @description Imported users come from a system where they already existed, so both
-             *     default to "already good": active and verified.
+             *     default to "already good": active and verified. An API key of an app that
+             *     shares its identity pool cannot vouch for an address: there it defaults to
+             *     `false`, and `true` fails the row.
              */
             email_verified?: boolean | null;
             /** @description Written to the membership's `local_metadata` (name, tier, legacy id). */
@@ -2107,13 +2271,6 @@ export interface components {
             email: string;
             password: string;
         };
-        LoginResponse: {
-            access_token: string;
-            /** Format: int64 */
-            expires_in: number;
-            refresh_token: string;
-            token_type: string;
-        };
         MeResponse: {
             account_status: components["schemas"]["AccountStatus"];
             actor_kind: components["schemas"]["ActorKind"];
@@ -2149,6 +2306,21 @@ export interface components {
         };
         /** @enum {string} */
         MembershipRole: "member" | "app_admin";
+        /**
+         * @description AUTH-014: whether an app's users can, or must, have a second factor. Whoever
+         *     has one is asked for it everywhere in the pool, whatever the app says.
+         * @enum {string}
+         */
+        MfaPolicy: "off" | "optional" | "required";
+        MfaStatusResponse: {
+            enabled: boolean;
+            /** Format: date-time */
+            enabled_at?: string | null;
+            /** @description What the app asks for: with `required` it cannot be turned off. */
+            policy: components["schemas"]["MfaPolicy"];
+            /** Format: int64 */
+            recovery_codes_left: number;
+        };
         MySubscription: {
             description?: string | null;
             name: string;
@@ -2301,6 +2473,9 @@ export interface components {
             /** @description Always `pending`: delivery happens in the background. */
             status: string;
         };
+        RecoveryCodesResponse: {
+            recovery_codes: string[];
+        };
         RefreshRequest: {
             refresh_token: string;
         };
@@ -2443,6 +2618,19 @@ export interface components {
         SetSubscriptionRequest: {
             subscribed: boolean;
         };
+        /**
+         * @description The 403 of a sign-in whose password was right. `error` is `mfa_required`
+         *     when a second factor is owed, and only then are the other two present.
+         */
+        SignInRefused: {
+            enrolled?: boolean | null;
+            error: string;
+            /**
+             * @description Goes back to `/v1/auth/mfa/verify`, or to `enroll` and `confirm` when
+             *     `enrolled` is false. Good for 10 minutes.
+             */
+            mfa_token?: string | null;
+        };
         SubmissionResponse: {
             /** Format: date-time */
             created_at: string;
@@ -2539,6 +2727,7 @@ export interface components {
         UpdateAppRequest: {
             allowed_origins?: string[] | null;
             environment?: string | null;
+            mfa_policy?: null | components["schemas"]["MfaPolicy"];
             name?: string | null;
             password_policy?: null | components["schemas"]["PasswordPolicy"];
             redirect_urls?: string[] | null;
@@ -2600,6 +2789,8 @@ export interface components {
             last_login_at?: string | null;
             /** Format: date-time */
             locked_until?: string | null;
+            /** @description AUTH-014: a confirmed second factor. */
+            mfa_enabled: boolean;
             /** @description Why the account is blocked/banned (AUDIT-STATUS-001). Null when active. */
             status_reason?: string | null;
         };
@@ -2608,6 +2799,11 @@ export interface components {
         };
         VerifyEmailRequest: {
             token: string;
+        };
+        VerifyRequest: {
+            /** @description Six digits from the app, or a recovery code. */
+            code: string;
+            mfa_token: string;
         };
         WaitlistEntryResponse: {
             /** Format: date-time */
@@ -3146,7 +3342,7 @@ export interface operations {
                     "application/json": components["schemas"]["UserMetadataResponse"];
                 };
             };
-            /** @description metadata must be a JSON object */
+            /** @description metadata must be a JSON object, at most 16 KB once merged */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -3161,6 +3357,41 @@ export interface operations {
                 content?: never;
             };
             /** @description User not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    admin_reset_mfa: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description User ID */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Second factor removed; the user is told by email */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not platform admin */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such user, or no second factor */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -4149,7 +4380,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Not platform admin, and no invitations:write on this app */
+            /** @description Not platform admin, and no invitations:write on this app; or `app_admin` asked for without app:user_manage */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -4739,7 +4970,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Not platform admin, and no notifications:send on this app */
+            /** @description Not platform admin, and no notifications:send on this app; an auth kind needs app:user_manage and an identity pool of its own */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -5931,12 +6162,14 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Email not verified */
+            /** @description Email not verified, or a second factor is owed */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["SignInRefused"];
+                };
             };
             /** @description Rate limited */
             429: {
@@ -6028,7 +6261,7 @@ export interface operations {
                     "application/json": components["schemas"]["MeResponse"];
                 };
             };
-            /** @description metadata must be a JSON object */
+            /** @description metadata must be a JSON object, at most 16 KB once merged */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -6126,6 +6359,298 @@ export interface operations {
             };
         };
     };
+    mfa_status: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Whether it is on */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MfaStatusResponse"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Service accounts */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    mfa_confirm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmRequest"];
+            };
+        };
+        responses: {
+            /** @description On. Recovery codes, and tokens when it ended a sign-in */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfirmResponse"];
+                };
+            };
+            /** @description Wrong code */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No session, or an expired mfa_token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Nothing to confirm */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many wrong codes */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    mfa_disable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CodeRequest"];
+            };
+        };
+        responses: {
+            /** @description Off */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Wrong code */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The app requires it, or a service account */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many wrong codes */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    mfa_enroll: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnrollRequest"];
+            };
+        };
+        responses: {
+            /** @description Secret to add to an authenticator app */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnrollResponse"];
+                };
+            };
+            /** @description The Core has no SECRETS_ENCRYPTION_KEY */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No session, wrong password, or an expired mfa_token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The app's `mfa_policy` is `off`, or a service account */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Already on */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    mfa_recovery_codes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CodeRequest"];
+            };
+        };
+        responses: {
+            /** @description The new codes, shown once */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecoveryCodesResponse"];
+                };
+            };
+            /** @description Wrong code */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Service accounts */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many wrong codes */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    mfa_verify: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VerifyRequest"];
+            };
+        };
+        responses: {
+            /** @description Signed in */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TokenResponse"];
+                };
+            };
+            /** @description Wrong code, or one already used */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unknown or expired mfa_token: sign in again */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many wrong codes */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     platform_login: {
         parameters: {
             query?: never;
@@ -6145,7 +6670,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["LoginResponse"];
+                    "application/json": components["schemas"]["TokenResponse"];
                 };
             };
             /** @description Invalid credentials */
@@ -6154,6 +6679,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description A second factor is owed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignInRefused"];
+                };
             };
             /** @description Rate limited */
             429: {
@@ -6385,6 +6919,13 @@ export interface operations {
             };
             /** @description The address was taken while the change was pending */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rate limited */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7083,7 +7624,7 @@ export interface operations {
                     "application/json": components["schemas"]["UserMetadataResponse"];
                 };
             };
-            /** @description metadata must be a JSON object */
+            /** @description metadata must be a JSON object, at most 16 KB once merged */
             400: {
                 headers: {
                     [name: string]: unknown;

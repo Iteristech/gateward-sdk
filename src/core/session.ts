@@ -13,6 +13,9 @@ import type {
   FetchLike,
   GatewardClaims,
   GatewardUser,
+  MfaConfirmation,
+  MfaEnrollment,
+  MfaStatus,
   TokenResponse,
 } from "./types.js";
 
@@ -30,6 +33,13 @@ export interface LogoutOptions {
   /** Called after the local session is gone when the server could not be told
    *  to end it (offline, 5xx): it stays active there until it expires. */
   onRevokeError?: (error: Error) => void;
+}
+
+export interface EnrollMfaOptions {
+  /** From {@link MfaRequiredError}, to enroll in the middle of a sign-in. */
+  mfaToken?: string;
+  /** Without `mfaToken`: the signed-in user's password, if they have one. */
+  password?: string;
 }
 
 /** How long a 401 waits for the tab that won the race to store its pair, when
@@ -152,6 +162,81 @@ export abstract class AuthSession {
     );
     this.cachedUser = user;
     return user;
+  }
+
+  /** Finish a sign-in that threw {@link MfaRequiredError}. `code`: six digits
+   *  from the app, or a recovery code. 400 is a wrong code, the same `mfaToken`
+   *  still works; 401 means it expired, so go back to the password. */
+  async verifyMfa(mfaToken: string, code: string): Promise<TokenSet> {
+    const tokens = await this.http.request<TokenResponse>(
+      "POST",
+      "/v1/auth/mfa/verify",
+      { body: { mfa_token: mfaToken, code } },
+    );
+    return this.persist(tokens);
+  }
+
+  /** The secret to add to an authenticator app. It protects nothing until
+   *  {@link confirmMfa}. */
+  async enrollMfa(opts: EnrollMfaOptions = {}): Promise<MfaEnrollment> {
+    const { mfaToken, password } = opts;
+    const path = "/v1/auth/mfa/enroll";
+    if (mfaToken !== undefined) {
+      return this.http.request("POST", path, { body: { mfa_token: mfaToken } });
+    }
+    return this.authedRequest("POST", path, {
+      retryOn401: false,
+      body: password !== undefined ? { password } : {},
+    });
+  }
+
+  /** Turn the second factor on with a code from the app. Resolves to the
+   *  recovery codes, never shown again. With `mfaToken` it also finishes that
+   *  sign-in and stores the session. */
+  async confirmMfa(
+    code: string,
+    opts: Pick<EnrollMfaOptions, "mfaToken"> = {},
+  ): Promise<string[]> {
+    const { mfaToken } = opts;
+    const path = "/v1/auth/mfa/confirm";
+    if (mfaToken !== undefined) {
+      const done = await this.http.request<MfaConfirmation>("POST", path, {
+        body: { code, mfa_token: mfaToken },
+      });
+      if (done.session) await this.persist(done.session);
+      return done.recovery_codes;
+    }
+    const done = await this.authedRequest<MfaConfirmation>("POST", path, {
+      body: { code },
+    });
+    // `amr` gains `mfa` only on refresh. If that fails the codes must still
+    // get out: there is no second chance to read them.
+    await this.refresh().catch(() => {});
+    return done.recovery_codes;
+  }
+
+  /** The caller's own second factor, and what the app asks for. */
+  getMfaStatus(): Promise<MfaStatus> {
+    return this.authedRequest<MfaStatus>("GET", "/v1/auth/mfa");
+  }
+
+  /** Ten new recovery codes; the old ones stop working. `code` as in
+   *  {@link verifyMfa}. */
+  async replaceRecoveryCodes(code: string): Promise<string[]> {
+    const res = await this.authedRequest<{ recovery_codes: string[] }>(
+      "POST",
+      "/v1/auth/mfa/recovery-codes",
+      { body: { code } },
+    );
+    return res.recovery_codes;
+  }
+
+  /** Turn the second factor off. `code` as in {@link verifyMfa}. 403 when the
+   *  app requires one. */
+  async disableMfa(code: string): Promise<void> {
+    await this.authedRequest<void>("POST", "/v1/auth/mfa/disable", {
+      body: { code },
+    });
   }
 
   /** Drop the local session as if the server had ended it. */

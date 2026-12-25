@@ -293,6 +293,71 @@ router.push(safeNext(searchParams.get("next"), "/dashboard"));
 estándar, así que el mismo helper sirve en un loader de Remix, en hooks de
 SvelteKit o en Hono. Para casos a mano está `hasSessionMarker(cookieHeader)`.
 
+## Segundo factor (MFA)
+
+`login()` lanza `MfaRequiredError` cuando la contraseña es correcta y falta el segundo factor. Hasta
+que lo terminas no se guarda ninguna sesión. Este script de Node completo entra con o sin él:
+
+```js
+import { createInterface } from "node:readline/promises";
+import { GatewardAuth, MfaRequiredError } from "@gateward/sdk";
+
+const { GATEWARD_URL: baseUrl, GATEWARD_APP_ID: appId } = process.env;
+const auth = new GatewardAuth({ baseUrl, appId });
+const terminal = createInterface({ input: process.stdin, output: process.stdout });
+const ask = (label) => terminal.question(`${label}: `);
+
+try {
+  await auth.login(await ask("Correo"), await ask("Contraseña"));
+} catch (err) {
+  if (!(err instanceof MfaRequiredError)) throw err;
+  const { mfaToken, enrolled } = err;
+  if (enrolled) {
+    await auth.verifyMfa(mfaToken, await ask("Código")); // 6 dígitos o uno de recuperación
+  } else {
+    // La app lo exige y la cuenta no lo tiene: se activa aquí mismo.
+    const { secret } = await auth.enrollMfa({ mfaToken }); // otpauth_uri es lo que va en el QR
+    console.log("Agrega esta clave a tu app de códigos:", secret);
+    const codes = await auth.confirmMfa(await ask("Código"), { mfaToken });
+    console.log("Códigos de recuperación, no se vuelven a mostrar:", codes);
+  }
+}
+console.log("Entraste como", (await auth.getUser()).email);
+terminal.close();
+```
+
+Si `verifyMfa` o `confirmMfa` fallan, `err.status` dice qué hacer:
+
+| `status` | Qué pasó | Qué hacer |
+|---|---|---|
+| 400 | Código equivocado o ya usado | Pide otro; el mismo `mfaToken` sirve |
+| 401 | El reto venció (10 minutos) o cambió la contraseña | Vuelve a pedir la contraseña |
+| 429 | Demasiados intentos | Espera antes de seguir |
+
+- **Maneja `MfaRequiredError` aunque tu app no use MFA.** El factor es de la cuenta: quien lo activa en
+  otra app del mismo identity pool también lo necesita en la tuya.
+- Un 403 de `login()` que no es `MfaRequiredError` sigue siendo correo sin verificar.
+- `register()` lanza lo mismo en apps que entran sin verificar el correo. La cuenta ya quedó creada:
+  sigue desde el error, no registres de nuevo.
+- Guarda el `mfaToken` en memoria, nunca en una URL ni en un log. Dibuja el QR en tu app: `otpauth_uri`
+  lleva el secreto, así que no lo mandes a un servicio externo.
+- `signed_in` se emite antes de que `confirmMfa` devuelva los códigos de recuperación. Si navegas con
+  ese evento, espera a que la persona los guarde.
+
+Con la sesión abierta, para tu pantalla de seguridad:
+
+```ts
+const { enabled, recovery_codes_left, policy } = await auth.getMfaStatus(); // off | optional | required
+
+const { otpauth_uri } = await auth.enrollMfa({ password }); // 401: contraseña equivocada
+const codes = await auth.confirmMfa(code);
+const others = await auth.replaceRecoveryCodes(code); // los anteriores dejan de servir
+await auth.disableMfa(code); // 403 si la app lo exige
+```
+
+`getAppConfig()` trae la política de la app en `mfa_policy`. Cuando pasa a `required`, las sesiones
+abiertas sin segundo factor terminan en su siguiente refresh (`session_expired`).
+
 ## Roles de app (miembros)
 
 `membership_role` es el rol propio de Gateward: `member` o `app_admin`. Se
@@ -377,7 +442,8 @@ Ver el módulo `src/lib/gateward/` del repo `gateward-dashboard`.
 ## Errores y observabilidad
 
 Toda respuesta no-2xx (o fallo de red) lanza `GatewardError` con `.status` y `.body`,
-más los helpers `.isUnauthorized` / `.isForbidden` / `.isRateLimited`.
+más los helpers `.isUnauthorized` / `.isForbidden` / `.isRateLimited`. `MfaRequiredError` es una
+subclase: [Segundo factor](#segundo-factor-mfa).
 
 Para logging/metrics, pasá `hooks` a cualquier cliente:
 

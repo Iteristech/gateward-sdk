@@ -198,7 +198,9 @@ export class GatewardAuth extends AuthSession {
    *
    *  Logs in only when the app runs with `require_email_verification: false`
    *  — then the Core returns tokens, this persists them and emits `signed_in`.
-   *  Check `isAuthenticated` rather than assuming either way. */
+   *  Check `isAuthenticated` rather than assuming either way.
+   *  If that app requires a second factor it throws {@link MfaRequiredError}
+   *  with the account already created: continue from there, don't retry. */
   async register(
     email: string,
     password: string,
@@ -305,7 +307,8 @@ export class GatewardAuth extends AuthSession {
     });
   }
 
-  /** Log in and persist the returned token pair. */
+  /** Log in and persist the returned token pair. Throws
+   *  {@link MfaRequiredError}, storing nothing, when a second factor is owed. */
   async login(email: string, password: string): Promise<TokenSet> {
     await this.guardEnvironment();
     const tokens = await this.http.request<TokenResponse>("POST", "/v1/auth/login", {

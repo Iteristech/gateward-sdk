@@ -1,5 +1,5 @@
-import { GatewardError } from "./errors.js";
-import type { FetchLike } from "./types.js";
+import { GatewardError, MfaRequiredError } from "./errors.js";
+import type { FetchLike, SignInRefused } from "./types.js";
 
 /** Observability callbacks fired around each request. All optional; a throw
  *  inside a hook is swallowed so instrumentation can't break requests. */
@@ -179,11 +179,7 @@ export class HttpClient {
           );
           continue;
         }
-        const error = new GatewardError(
-          errorMessage(res.status, parsed),
-          res.status,
-          parsed,
-        );
+        const error = responseError(res.status, parsed);
         this.fire(this.hooks?.onError, { method, path, error });
         throw error;
       }
@@ -299,6 +295,14 @@ function totalCountOf(res: Response): number | undefined {
   if (!raw) return undefined;
   const n = Number(raw);
   return Number.isFinite(n) ? n : undefined;
+}
+
+function responseError(status: number, body: unknown): GatewardError {
+  const { error, mfa_token, enrolled } = (body ?? {}) as Partial<SignInRefused>;
+  if (status === 403 && error === "mfa_required" && mfa_token) {
+    return new MfaRequiredError(mfa_token, enrolled === true);
+  }
+  return new GatewardError(errorMessage(status, body), status, body);
 }
 
 function errorMessage(status: number, body: unknown): string {
