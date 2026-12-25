@@ -10,24 +10,24 @@
 Cada tarea dice qué, dónde y cuándo está hecha. `Onboarding: si` marca una buena primera
 tarea (chica e independiente); DIST-001 y PY-001 las hace el equipo core.
 
-## Estado `updated: 2026-12-01`
+## Estado `updated: 2026-12-24`
 
-Superficie de cliente/integrador **completa contra el contrato** del Core (81 paths en
-`openapi.json`, contados el 2026-12-01): auth, perfil propio, password, email, borrado de cuenta,
+Superficie de cliente/integrador **completa contra el contrato** del Core (93 paths en
+`openapi.json`, contados el 2026-12-24): auth, perfil propio, password, email, borrado de cuenta,
 sesiones, roles de app, config pública con guarda de environment, eventos y verificación de JWT.
 `GatewardServer` cubre además la gestión de acceso de una app (invitaciones, lista de espera,
 miembros y roles, listas, notificaciones y formularios). Lo no cubierto es el control-plane
 (ecosystems, identity pools, apps, api keys, proveedores de email, webhooks), que vive en el
 dashboard.
 
-`main` en `82685fa` (`v0.2.0`, #53): 151 tests en 15 archivos, 4 entries (`index`, `server`,
-`react`, `next`). Typecheck, tests y build pasaron el 2026-12-01. CI en Node 20 y 22 (runners
+`v0.3.0`: 232 tests en 19 archivos, 4 entries (`index`, `server`,
+`react`, `next`). Typecheck, tests y build pasaron el 2026-12-24. CI en Node 20 y 22 (runners
 Strongback `sbk-small`; los PRs de forks caen a `ubuntu-latest`).
 
 El demo (`gateward-sdk-demo` #2) ejercita **toda** la superficie, incluida la guarda de
 environment, el cambio de email en dos pasos y el borrado de cuenta.
 
-Distribución: `v0.1.0` y `v0.2.0` (la última) tienen GitHub Release con el tarball instalable por
+Distribución: cada tag, de `v0.1.0` a `v0.3.0`, tiene GitHub Release con el tarball instalable por
 URL. Próximo paso: que la app piloto lo aplique y **publicar en npm** (DIST-001, faltan la org y
 el token). Su feedback manda sobre el resto del backlog.
 ---

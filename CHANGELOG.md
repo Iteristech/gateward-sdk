@@ -9,6 +9,10 @@ que el SDK expone es `minor`; cambiar la firma de un método existente es
 
 ## [Unreleased]
 
+## [0.3.0] — 2026-12-24
+
+Pide el Core 0.3.0 para el segundo factor; lo demás funciona también con 0.2.0.
+
 ### Al actualizar
 
 - **React: un error de red o 5xx al cargar ya no da `status: "unauthenticated"`.** Queda en
