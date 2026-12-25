@@ -1,3 +1,12 @@
+/** Every CommonJS entry bundles its own copy of these classes, so `instanceof`
+ *  looks for a shared mark: an error from `/server` is one from the main entry. */
+const KINDS = Symbol.for("@gateward/sdk/error-kinds");
+
+function isKind(kind: string, value: unknown): boolean {
+  const kinds = (value as { [KINDS]?: readonly string[] } | null | undefined)?.[KINDS];
+  return Array.isArray(kinds) && kinds.includes(kind);
+}
+
 /** Any non-2xx response from the Core, or a transport failure. */
 export class GatewardError extends Error {
   /** HTTP status, or 0 for a transport/network failure. */
@@ -10,6 +19,16 @@ export class GatewardError extends Error {
     this.name = "GatewardError";
     this.status = status;
     this.body = body;
+  }
+
+  get [KINDS](): readonly string[] {
+    return ["GatewardError"];
+  }
+
+  static [Symbol.hasInstance](value: unknown): boolean {
+    return this === GatewardError
+      ? isKind("GatewardError", value)
+      : Function.prototype[Symbol.hasInstance].call(this, value);
   }
 
   /** Per-field messages when the Core rejected a form post (400 with
@@ -45,6 +64,16 @@ export class MfaRequiredError extends GatewardError {
     this.name = "MfaRequiredError";
     this.enrolled = enrolled;
     this.#mfaToken = mfaToken;
+  }
+
+  override get [KINDS](): readonly string[] {
+    return ["GatewardError", "MfaRequiredError"];
+  }
+
+  static override [Symbol.hasInstance](value: unknown): boolean {
+    return this === MfaRequiredError
+      ? isKind("MfaRequiredError", value)
+      : Function.prototype[Symbol.hasInstance].call(this, value);
   }
 
   /** Good for 10 minutes. Keep it in memory, never in a URL. Private so error

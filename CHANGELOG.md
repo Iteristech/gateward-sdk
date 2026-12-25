@@ -46,6 +46,8 @@ que el SDK expone es `minor`; cambiar la firma de un método existente es
 
 ### Corregido
 
+- Con `require()`, `err instanceof GatewardError` ya reconoce un error de `/server` o `/react`: cada entrada
+  trae su copia de la clase y antes daba `false`. TypeScript en CommonJS ya recibe los tipos `.d.cts`.
 - `GatewardAuth` y `GatewardServer` funcionan en el navegador sin pasar `fetch`. Antes la primera
   petición fallaba con "Illegal invocation" y se veía como un error de red.
 - El middleware de `/next` ya no redirige `loginPath` a sí mismo con `protect: ["/"]`, y el
