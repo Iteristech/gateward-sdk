@@ -12,8 +12,8 @@ tarea (chica e independiente); DIST-001 y PY-001 las hace el equipo core.
 
 ## Estado `updated: 2026-12-24`
 
-Superficie de cliente/integrador **completa contra el contrato** del Core (93 paths en
-`openapi.json`, contados el 2026-12-24): auth, perfil propio, password, email, borrado de cuenta,
+Superficie de cliente/integrador **completa contra el contrato** del Core (97 paths en
+`openapi.json`, contados el 2026-12-25): auth, perfil propio, password, email, borrado de cuenta,
 sesiones, roles de app, config pública con guarda de environment, eventos y verificación de JWT.
 `GatewardServer` cubre además la gestión de acceso de una app (invitaciones, lista de espera,
 miembros y roles, listas, notificaciones y formularios). Lo no cubierto es el control-plane
