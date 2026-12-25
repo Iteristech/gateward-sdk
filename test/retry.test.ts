@@ -20,6 +20,22 @@ describe("HttpClient retry (idempotency-aware)", () => {
     expect(calls).toHaveLength(2);
   });
 
+  it("does not spend another try when the server asks for a longer wait than ours", async () => {
+    const limited = (seconds: string) => ({
+      status: 429,
+      json: { error: "too many requests" },
+      headers: { "Retry-After": seconds },
+    });
+    const { fetch, calls } = stubFetch([limited("600"), limited("0"), { json: { ok: true } }]);
+    const http = new HttpClient({ baseUrl: BASE, retry: { ...RETRY, maxDelayMs: 2000 }, fetch });
+
+    await expect(http.request("POST", "/v1/auth/login", { body: {} })).rejects.toMatchObject({ status: 429 });
+    expect(calls).toHaveLength(1);
+
+    expect(await http.request("POST", "/v1/auth/login", { body: {} })).toEqual({ ok: true });
+    expect(calls).toHaveLength(3);
+  });
+
   it("does NOT retry a POST on a network error (could double-run)", async () => {
     let hits = 0;
     const fetch = (async () => {
