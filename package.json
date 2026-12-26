@@ -121,6 +121,9 @@
   "pnpm": {
     "onlyBuiltDependencies": [
       "esbuild"
-    ]
+    ],
+    "overrides": {
+      "tsup>esbuild": "^0.28.1"
+    }
   }
 }
