@@ -12,7 +12,7 @@ tarea (chica e independiente); DIST-001 y PY-001 las hace el equipo core.
 
 ## Estado `updated: 2026-12-24`
 
-Superficie de cliente/integrador **completa contra el contrato** del Core (103 paths en
+Superficie de cliente/integrador **completa contra el contrato** del Core (109 paths en
 `openapi.json`, contados el 2026-12-26): auth, perfil propio, password, email, borrado de cuenta,
 sesiones, roles de app, config pública con guarda de environment, eventos y verificación de JWT.
 `GatewardServer` cubre además la gestión de acceso de una app (invitaciones, lista de espera,
@@ -20,14 +20,14 @@ miembros y roles, listas, notificaciones y formularios). Lo no cubierto es el co
 (ecosystems, identity pools, apps, api keys, proveedores de email, webhooks), que vive en el
 dashboard.
 
-`v0.4.0`: 240 tests en 20 archivos, 4 entries (`index`, `server`,
+`v0.5.0`: 241 tests en 20 archivos, 4 entries (`index`, `server`,
 `react`, `next`). Typecheck, tests y build pasaron el 2026-12-26. CI en Node 20 y 22 (runners
 Strongback `sbk-small`; los PRs de forks caen a `ubuntu-latest`).
 
 El demo (`gateward-sdk-demo` #2) ejercita **toda** la superficie, incluida la guarda de
 environment, el cambio de email en dos pasos y el borrado de cuenta.
 
-Distribución: cada tag, de `v0.1.0` a `v0.4.0`, tiene GitHub Release con el tarball instalable por
+Distribución: cada tag, de `v0.1.0` a `v0.5.0`, tiene GitHub Release con el tarball instalable por
 URL. Próximo paso: que la app piloto lo aplique y **publicar en npm** (DIST-001, faltan la org y
 el token). Su feedback manda sobre el resto del backlog.
 ---

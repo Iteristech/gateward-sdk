@@ -1300,6 +1300,26 @@ export interface paths {
         patch: operations["patch_me"];
         trace?: never;
     };
+    "/v1/auth/me/apps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * MFA-002: one account serves every app of its identity pool, so a new password or a second
+         *     factor changes all of these.
+         */
+        get: operations["list_my_apps"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/auth/me/subscriptions": {
         parameters: {
             query?: never;
@@ -1578,6 +1598,7 @@ export interface paths {
         /**
          * Plan V6 §13.1: the same response whether the email was new or already
          *     existed in this identity_pool, and login happens as a separate call.
+         *     JOIN-001: for an account of another app of the pool, the code in the email adds this one.
          * @description APP-POLICY-001 gives an app an opt-out: with
          *     `require_email_verification = false` the user is created active and
          *     registration returns tokens directly. That trades away §13.1's
@@ -1643,7 +1664,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Plan V6 §12. No AppContext needed — same reasoning as reset_password. */
+        /**
+         * Plan V6 §12. No AppContext needed — same reasoning as reset_password.
+         *     JOIN-001: the code of an account that registered in another app of its pool also adds that app.
+         */
         post: operations["verify_email"];
         delete?: never;
         options?: never;
@@ -2859,6 +2883,18 @@ export interface components {
             policy: components["schemas"]["MfaPolicy"];
             /** Format: int64 */
             recovery_codes_left: number;
+        };
+        MyApp: {
+            /** Format: uuid */
+            app_id: string;
+            /** @description The app this session belongs to. */
+            is_current: boolean;
+            /** Format: date-time */
+            joined_at: string;
+            name: string;
+            role: components["schemas"]["MembershipRole"];
+            /** @description `active`, or what the app's admins left it as: only an active one can sign in. */
+            status: string;
         };
         MySubscription: {
             description?: string | null;
@@ -8056,6 +8092,44 @@ export interface operations {
             };
         };
     };
+    list_my_apps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The apps the signed-in person has an account in, oldest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyApp"][];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description An API key: it acts for a service account, not for a person */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     get_my_subscriptions: {
         parameters: {
             query?: never;
@@ -8988,6 +9062,15 @@ export interface operations {
             };
             /** @description Invalid or expired token */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The code was to add this app to an account, and the app closed its registration since */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

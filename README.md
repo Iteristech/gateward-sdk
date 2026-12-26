@@ -28,7 +28,7 @@ Cada tag `vX.Y.Z` crea un GitHub Release con el tarball ya compilado. Se instala
 URL, sin clonar ni compilar:
 
 ```bash
-pnpm add https://github.com/Iteristech/gateward-sdk/releases/download/v0.4.0/gateward-sdk-0.4.0.tgz
+pnpm add https://github.com/Iteristech/gateward-sdk/releases/download/v0.5.0/gateward-sdk-0.5.0.tgz
 ```
 
 Para desarrollar el SDK junto a una app, el repo clonado al lado, como hacen el dashboard y el demo:
@@ -78,6 +78,9 @@ const token = await auth.getAccessToken();
 const sessions = await auth.listSessions();
 await auth.revokeSession(sessions[0].id);
 await auth.revokeAllSessions(); // cerrar en todos lados, menos acá
+
+// En qué apps del mismo pool tiene cuenta (Core 0.11.0).
+const apps = await auth.listMyApps();
 
 await auth.logout(); // revoca en el server y limpia el storage
 ```
@@ -611,6 +614,11 @@ pasar por el correo. Con la verificación activa no hay sesión hasta que el
 email esté confirmado. **No asumas ninguno de los dos**: mira `isAuthenticated`
 (o `status` en React) después del registro.
 
+**Quien ya tiene cuenta en otra app del mismo pool** (Core 0.11.0) recibe la misma respuesta y un correo con un código. Tu
+página de verificación lo pasa a `verifyEmail(token)`, igual que el de una cuenta nueva, y eso agrega tu app a su cuenta. Entra con la
+contraseña que ya tenía, no con la que acaba de escribir: ofrécele «olvidé mi contraseña» junto al login. Si nunca probó su
+correo, le llega un código para `resetPassword`.
+
 ## Email y baja de cuenta
 
 ```ts
@@ -792,7 +800,7 @@ await gw.putForm(appId, "contacto", {
 ```
 
 Una plantilla con nombre de tipo de autenticación (`verification`, `password_reset`,
-`email_change`, `invitation`, `waitlist_confirm`, `list_confirm`) reemplaza el texto de ese
+`email_change`, `invitation`, `app_join`, `waitlist_confirm`, `list_confirm`) reemplaza el texto de ese
 correo y debe llevar `{{token}}`; cualquier otro nombre se envía por nombre.
 
 ## Migrar una app existente

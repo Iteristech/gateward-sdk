@@ -140,8 +140,8 @@ export function listTemplates(
 }
 
 /** A template named after an authentication kind (`verification`,
- *  `password_reset`, `email_change`, `invitation`, `waitlist_confirm`,
- *  `list_confirm`) replaces that email's wording and must contain `{{token}}`.
+ *  `password_reset`, `email_change`, `invitation`, `app_join`,
+ *  `waitlist_confirm`, `list_confirm`) replaces that email's wording and must contain `{{token}}`.
  *  Any other name is one you send by name. */
 export function putTemplate(
   http: HttpClient,

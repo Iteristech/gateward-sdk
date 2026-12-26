@@ -86,6 +86,7 @@ export type {
   ForgotPasswordResponse,
   ResendVerificationEmailResponse,
   RegistrationMode,
+  MyApp,
   MySubscription,
   PublicForm,
   FormField,

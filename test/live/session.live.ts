@@ -20,6 +20,7 @@ const mailbox = new Mailbox();
 let admin: Admin;
 let strict: string;
 let open: string;
+let nextDoor: string;
 let apiKey: string;
 
 const email = (who: string) => `${who}-${run}@example.com`;
@@ -41,17 +42,21 @@ beforeAll(async () => {
   const mailUrl = await mailbox.open();
   const { id: ecosystem_id } = await admin("POST", "/v1/ecosystems", { name: run });
 
-  const app = async (name: string, require_email_verification: boolean) => {
-    const { id: identity_pool_id } = await admin("POST", "/v1/identity-pools", {
-      ecosystem_id,
-      name,
-      mode: "isolated",
-    });
+  const pool = async (name: string, mode: string) => {
+    const made = await admin("POST", "/v1/identity-pools", { ecosystem_id, name, mode });
+    return { id: made.id as string, mode };
+  };
+  const app = async (
+    name: string,
+    require_email_verification: boolean,
+    shared?: { id: string; mode: string },
+  ) => {
+    const { id: identity_pool_id, mode } = shared ?? (await pool(name, "isolated"));
     const { id } = await admin("POST", "/v1/apps", {
       ecosystem_id,
       identity_pool_id,
       name,
-      identity_mode: "isolated",
+      identity_mode: mode,
       require_email_verification,
       mfa_policy: "optional",
     });
@@ -62,7 +67,9 @@ beforeAll(async () => {
     });
     return { id: id as string, identity_pool_id };
   };
-  const first = await app(`${run}-strict`, true);
+  const shared = await pool(`${run}-shared`, "ecosystem_shared");
+  const first = await app(`${run}-strict`, true, shared);
+  nextDoor = (await app(`${run}-next-door`, true, shared)).id;
   strict = first.id;
   open = (await app(`${run}-open`, false)).id;
   apiKey = (
@@ -91,6 +98,27 @@ it("holds the sign-in until the address is confirmed, and then lets it in", asyn
   await auth.login(who, PASSWORD);
   expect(await signedIn(auth)).toBe(true);
   expect(await auth.listSessions()).toHaveLength(1);
+});
+
+it("takes the account of one app to another of its pool", async () => {
+  const who = email("both");
+  const here = client(strict);
+  await here.register(who, PASSWORD);
+  await here.verifyEmail(await mailbox.token("verification", who));
+
+  const there = client(nextDoor);
+  const answer = await there.register(who, `${PASSWORD}-other`, { metadata: { name: "Ana" } });
+  expect(answer.access_token).toBeUndefined();
+  expect(await statusOf(there.login(who, PASSWORD))).toBe(401);
+  await there.verifyEmail(await mailbox.token("app_join", who));
+  await there.login(who, PASSWORD);
+
+  expect((await there.getUser()).metadata).toEqual({ name: "Ana" });
+  const apps = await there.listMyApps();
+  expect(apps.map((a) => [a.app_id, a.is_current])).toEqual([
+    [strict, false],
+    [nextDoor, true],
+  ]);
 });
 
 it("signs in at once where the app does not ask for the address", async () => {

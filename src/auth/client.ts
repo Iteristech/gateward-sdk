@@ -39,6 +39,7 @@ import type {
   ForgotPasswordResponse,
   MembershipResponse,
   MembershipRole,
+  MyApp,
   MySubscription,
   PublicForm,
   RegisterResponse,
@@ -383,6 +384,12 @@ export class GatewardAuth extends AuthSession {
       body: password !== undefined ? { password } : {},
     });
     await this.forgetLocalSession();
+  }
+
+  /** The apps this account is in, across the pool they share. Changing the
+   *  password or the second factor changes it in all of them. */
+  listMyApps(): Promise<MyApp[]> {
+    return this.authedRequest<MyApp[]>("GET", "/v1/auth/me/apps");
   }
 
   /** List the caller's own active sessions. */
