@@ -6,7 +6,7 @@
     "license": {
       "name": "Proprietary"
     },
-    "version": "0.8.0"
+    "version": "0.10.0"
   },
   "paths": {
     "/.well-known/jwks.json": {
@@ -112,6 +112,155 @@
         },
         "security": [
           {}
+        ]
+      }
+    },
+    "/v1/admin/alerts": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "list_alerts",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "description": "`open` (default) or `closed`.",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "ecosystem_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "1 to 100, default 50.",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Urgent first, then the latest. X-Total-Count has them all",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AlertResponse"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Unknown status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not platform admin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/admin/alerts/{id}/close": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "close_alert",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Alert ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Closed. It opens again only if it happens again"
+          },
+          "403": {
+            "description": "Not platform admin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No open alert with that ID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
         ]
       }
     },
@@ -4861,6 +5010,67 @@
         ]
       }
     },
+    "/v1/apps/{app_id}/sessions": {
+      "delete": {
+        "tags": [
+          "sessions"
+        ],
+        "summary": "For an emergency, such as an app that leaked its tokens: everyone signs in again.\nThe access tokens already out still open the app for 15 minutes at most.",
+        "operationId": "revoke_app_sessions",
+        "parameters": [
+          {
+            "name": "app_id",
+            "in": "path",
+            "description": "App ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "How many were open, the caller's own included",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevokeAllResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Neither platform admin nor app:user_manage in this app",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "App not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          }
+        ]
+      }
+    },
     "/v1/apps/{app_id}/suppressions": {
       "get": {
         "tags": [
@@ -8205,6 +8415,191 @@
         ]
       }
     },
+    "/v1/ecosystems/{id}/blocks": {
+      "get": {
+        "tags": [
+          "management"
+        ],
+        "operationId": "list_blocks",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Ecosystem ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Newest first, expired ones included",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BlockResponse"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not platform admin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "management"
+        ],
+        "operationId": "create_block",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Ecosystem ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateBlockRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Blocked. Blocking it again replaces the reason and the date",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BlockResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not a network or a domain, too wide, no reason, or a date in the past",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not platform admin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ecosystem not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/ecosystems/{id}/blocks/{block_id}": {
+      "delete": {
+        "tags": [
+          "management"
+        ],
+        "operationId": "remove_block",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Ecosystem ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "block_id",
+            "in": "path",
+            "description": "Block ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No longer blocked"
+          },
+          "403": {
+            "description": "Not platform admin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such block in this ecosystem",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/v1/events": {
       "get": {
         "tags": [
@@ -9580,6 +9975,93 @@
           "disabled"
         ]
       },
+      "AlertResponse": {
+        "type": "object",
+        "required": [
+          "id",
+          "ecosystem_id",
+          "ecosystem_name",
+          "reason",
+          "severity",
+          "status",
+          "count",
+          "details",
+          "created_at",
+          "last_seen_at"
+        ],
+        "properties": {
+          "closed_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "closed_by_email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "count": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Accounts tried, sessions stolen, lockouts or countries, depending on the reason."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "details": {},
+          "ecosystem_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "ecosystem_name": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "last_seen_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "network": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The address, or the /64 of an IPv6 one. As `POST /v1/ecosystems/{id}/blocks` takes it."
+          },
+          "reason": {
+            "type": "string",
+            "description": "`many_accounts_from_one_network`, `stolen_session`, `admin_under_attack`,\n`account_under_attack` or `two_countries_at_once`."
+          },
+          "severity": {
+            "type": "string",
+            "description": "`high` or `medium`."
+          },
+          "status": {
+            "type": "string",
+            "description": "`open` or `closed`."
+          },
+          "user_email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "user_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
       "ApiKeyResponse": {
         "type": "object",
         "required": [
@@ -9783,9 +10265,21 @@
             "type": "string",
             "format": "uuid"
           },
+          "email_color": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "email_locale": {
             "$ref": "#/components/schemas/EmailLocale",
             "description": "Language of the built-in emails. The app's own templates are looked up in it first."
+          },
+          "email_logo_url": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "environment": {
             "type": "string"
@@ -9828,6 +10322,52 @@
           "waitlist_confirm_email": {
             "type": "boolean",
             "description": "`false` when another service mails the confirmation and confirms through the admin API."
+          }
+        }
+      },
+      "BlockResponse": {
+        "type": "object",
+        "required": [
+          "id",
+          "reason",
+          "created_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "created_by_email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "email_domain": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expires_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "network": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reason": {
+            "type": "string"
           }
         }
       },
@@ -10286,6 +10826,13 @@
             "type": "string",
             "format": "uuid"
           },
+          "email_color": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "EMAIL-003. `#rrggbb`, for the bar above every email."
+          },
           "email_locale": {
             "oneOf": [
               {
@@ -10296,6 +10843,13 @@
                 "description": "EMAIL-002. Omitted means `en`."
               }
             ]
+          },
+          "email_logo_url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "EMAIL-003. An `https` image, shown 40 px high at the top of every email."
           },
           "environment": {
             "type": "string"
@@ -10362,6 +10916,39 @@
               "null"
             ],
             "description": "WAITLIST-INT-001. Omitted means `true`: Gateward mails the confirmation code."
+          }
+        }
+      },
+      "CreateBlockRequest": {
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "properties": {
+          "email_domain": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`spam.example` also covers `mail.spam.example`. This or `network`."
+          },
+          "expires_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Omitted means until someone removes it."
+          },
+          "network": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "An address or a network: `203.0.113.7`, `203.0.113.0/24`, `2001:db8::/32`. This or `email_domain`."
+          },
+          "reason": {
+            "type": "string"
           }
         }
       },
@@ -13423,6 +14010,13 @@
               "type": "string"
             }
           },
+          "email_color": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`#rrggbb`. An empty text removes it."
+          },
           "email_locale": {
             "oneOf": [
               {
@@ -13432,6 +14026,13 @@
                 "$ref": "#/components/schemas/EmailLocale"
               }
             ]
+          },
+          "email_logo_url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "An `https` image. An empty text removes it."
           },
           "environment": {
             "type": [

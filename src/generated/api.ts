@@ -88,6 +88,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_alerts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/alerts/{id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["close_alert"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/api-keys": {
         parameters: {
             query?: never;
@@ -868,6 +900,26 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/apps/{app_id}/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * For an emergency, such as an app that leaked its tokens: everyone signs in again.
+         *     The access tokens already out still open the app for 15 minutes at most.
+         */
+        delete: operations["revoke_app_sessions"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1659,6 +1711,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/ecosystems/{id}/blocks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_blocks"];
+        put?: never;
+        post: operations["create_block"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ecosystems/{id}/blocks/{block_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["remove_block"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/events": {
         parameters: {
             query?: never;
@@ -1948,6 +2032,40 @@ export interface components {
         };
         /** @enum {string} */
         AdminStatus: "active" | "disabled";
+        AlertResponse: {
+            /** Format: date-time */
+            closed_at?: string | null;
+            closed_by_email?: string | null;
+            /**
+             * Format: int64
+             * @description Accounts tried, sessions stolen, lockouts or countries, depending on the reason.
+             */
+            count: number;
+            /** Format: date-time */
+            created_at: string;
+            details: unknown;
+            /** Format: uuid */
+            ecosystem_id: string;
+            ecosystem_name: string;
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            last_seen_at: string;
+            /** @description The address, or the /64 of an IPv6 one. As `POST /v1/ecosystems/{id}/blocks` takes it. */
+            network?: string | null;
+            /**
+             * @description `many_accounts_from_one_network`, `stolen_session`, `admin_under_attack`,
+             *     `account_under_attack` or `two_countries_at_once`.
+             */
+            reason: string;
+            /** @description `high` or `medium`. */
+            severity: string;
+            /** @description `open` or `closed`. */
+            status: string;
+            user_email?: string | null;
+            /** Format: uuid */
+            user_id?: string | null;
+        };
         ApiKeyResponse: {
             /** Format: date-time */
             created_at: string;
@@ -2023,8 +2141,10 @@ export interface components {
             allowed_origins: string[];
             /** Format: uuid */
             ecosystem_id: string;
+            email_color?: string | null;
             /** @description Language of the built-in emails. The app's own templates are looked up in it first. */
             email_locale: components["schemas"]["EmailLocale"];
+            email_logo_url?: string | null;
             environment: string;
             /** Format: uuid */
             id: string;
@@ -2040,6 +2160,18 @@ export interface components {
             status: string;
             /** @description `false` when another service mails the confirmation and confirms through the admin API. */
             waitlist_confirm_email: boolean;
+        };
+        BlockResponse: {
+            /** Format: date-time */
+            created_at: string;
+            created_by_email?: string | null;
+            email_domain?: string | null;
+            /** Format: date-time */
+            expires_at?: string | null;
+            /** Format: uuid */
+            id: string;
+            network?: string | null;
+            reason: string;
         };
         BroadcastRequest: {
             locale?: string | null;
@@ -2194,7 +2326,11 @@ export interface components {
             allowed_origins?: string[];
             /** Format: uuid */
             ecosystem_id: string;
+            /** @description EMAIL-003. `#rrggbb`, for the bar above every email. */
+            email_color?: string | null;
             email_locale?: null | components["schemas"]["EmailLocale"];
+            /** @description EMAIL-003. An `https` image, shown 40 px high at the top of every email. */
+            email_logo_url?: string | null;
             environment?: string;
             identity_mode: components["schemas"]["IdentityMode"];
             /** Format: uuid */
@@ -2211,6 +2347,18 @@ export interface components {
             require_email_verification?: boolean | null;
             /** @description WAITLIST-INT-001. Omitted means `true`: Gateward mails the confirmation code. */
             waitlist_confirm_email?: boolean | null;
+        };
+        CreateBlockRequest: {
+            /** @description `spam.example` also covers `mail.spam.example`. This or `network`. */
+            email_domain?: string | null;
+            /**
+             * Format: date-time
+             * @description Omitted means until someone removes it.
+             */
+            expires_at?: string | null;
+            /** @description An address or a network: `203.0.113.7`, `203.0.113.0/24`, `2001:db8::/32`. This or `email_domain`. */
+            network?: string | null;
+            reason: string;
         };
         CreateEcosystemRequest: {
             name: string;
@@ -3245,7 +3393,11 @@ export interface components {
         /** @description Every field optional: a PATCH only touches what it names. */
         UpdateAppRequest: {
             allowed_origins?: string[] | null;
+            /** @description `#rrggbb`. An empty text removes it. */
+            email_color?: string | null;
             email_locale?: null | components["schemas"]["EmailLocale"];
+            /** @description An `https` image. An empty text removes it. */
+            email_logo_url?: string | null;
             environment?: string | null;
             mfa_policy?: null | components["schemas"]["MfaPolicy"];
             name?: string | null;
@@ -3472,6 +3624,90 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Readiness"];
+                };
+            };
+        };
+    };
+    list_alerts: {
+        parameters: {
+            query?: {
+                /** @description `open` (default) or `closed`. */
+                status?: string | null;
+                ecosystem_id?: string | null;
+                /** @description 1 to 100, default 50. */
+                limit?: number | null;
+                offset?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Urgent first, then the latest. X-Total-Count has them all */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertResponse"][];
+                };
+            };
+            /** @description Unknown status */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not platform admin */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    close_alert: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Alert ID */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Closed. It opens again only if it happens again */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not platform admin */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No open alert with that ID */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };
@@ -6483,6 +6719,47 @@ export interface operations {
             };
         };
     };
+    revoke_app_sessions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description App ID */
+                app_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description How many were open, the caller's own included */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RevokeAllResponse"];
+                };
+            };
+            /** @description Neither platform admin nor app:user_manage in this app */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description App not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     check_suppression: {
         parameters: {
             query: {
@@ -8888,6 +9165,133 @@ export interface operations {
             };
             /** @description System ecosystem, or has dependent resources */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_blocks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Ecosystem ID */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Newest first, expired ones included */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlockResponse"][];
+                };
+            };
+            /** @description Not platform admin */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    create_block: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Ecosystem ID */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateBlockRequest"];
+            };
+        };
+        responses: {
+            /** @description Blocked. Blocking it again replaces the reason and the date */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlockResponse"];
+                };
+            };
+            /** @description Not a network or a domain, too wide, no reason, or a date in the past */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not platform admin */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Ecosystem not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    remove_block: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Ecosystem ID */
+                id: string;
+                /** @description Block ID */
+                block_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No longer blocked */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not platform admin */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No such block in this ecosystem */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
