@@ -70,6 +70,25 @@ describe("cross-tab sync", () => {
     expect(seen[0]!.tokens).toBeNull();
   });
 
+  it("signs out when another tab clears the whole storage", () => {
+    const { seen, area } = session();
+
+    window.dispatchEvent(
+      storageEvent({ key: null, newValue: null, oldValue: null, storageArea: area }),
+    );
+
+    expect(seen.map((c) => c.event)).toEqual(["signed_out"]);
+  });
+
+  it("treats a pair it cannot read as signed out", () => {
+    const area = memoryArea();
+    const storage = createWebStorage(KEY, area);
+    for (const broken of ["{oops", '"text"', "null", '{"accessToken":"a"}']) {
+      area.setItem(KEY, broken);
+      expect(storage.get(), broken).toBeNull();
+    }
+  });
+
   it("signs in when another tab logs in", () => {
     const { seen, area } = session();
 

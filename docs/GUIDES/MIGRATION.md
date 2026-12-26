@@ -18,7 +18,7 @@ en [ARCHITECTURE/SESSION.md](../ARCHITECTURE/SESSION.md).
 Todavía no está en npm; se instala desde el tarball del release:
 
 ```bash
-pnpm add https://github.com/Iteristech/gateward-sdk/releases/download/v0.5.0/gateward-sdk-0.5.0.tgz
+pnpm add https://github.com/Iteristech/gateward-sdk/releases/download/v0.5.1/gateward-sdk-0.5.1.tgz
 ```
 
 ## Mapa de equivalencias
