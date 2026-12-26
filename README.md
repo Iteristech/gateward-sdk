@@ -580,8 +580,8 @@ mismos registros. Producción nunca se mezcla con eso.
   stg pasa la lista de arriba. Así ninguno puede apuntar al otro Core sin que
   el SDK falle.
 - Si la app corre en el navegador en `http://localhost:PUERTO`, ese origen va en
-  `allowed_origins` del app y en `CORS_ALLOWED_ORIGINS` del Core de stg (no
-  verificado que ya esté). Desde servidor no hace falta.
+  `allowed_origins` del app. Tarda hasta 30 segundos en aplicar y no pide reiniciar
+  el Core. Desde servidor no hace falta.
 - Stg es compartida: sin datos reales de clientes. Usuarios de prueba con
   prefijo, por ejemplo `test+nombre@`.
 

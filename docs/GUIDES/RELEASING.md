@@ -52,7 +52,8 @@ Revisa la lista de archivos que imprime: no debe aparecer `src/`, `test/`, ni
 ## Cada release
 
 ```bash
-# 1. Mover lo de [Unreleased] a su versión en CHANGELOG.md, con fecha.
+# 1. Mover lo de [Unreleased] a su versión en CHANGELOG.md, con fecha, y poner la
+#    versión nueva en la URL de instalación (README.md y docs/GUIDES/MIGRATION.md).
 # 2. Subir la versión (sin tag: lo crea el paso siguiente a mano).
 pnpm version 0.2.0 --no-git-tag-version
 
