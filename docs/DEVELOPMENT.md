@@ -13,7 +13,7 @@ pnpm install --frozen-lockfile
 ## Gate
 
 Lo mismo que corre CI en `.github/workflows/ci.yml`, en este orden. Ejecutado el
-2026-12-26 sobre `v0.5.0`: los tres pasaron, 241 tests en 20 archivos.
+2026-12-26 sobre `v0.5.1`: los tres pasaron, 246 tests en 20 archivos.
 
 ```bash
 pnpm typecheck

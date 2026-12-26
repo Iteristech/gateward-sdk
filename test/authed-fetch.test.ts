@@ -1,5 +1,5 @@
-import { describe, it, expect } from "vitest";
-import { GatewardAuth } from "../src/index.js";
+import { describe, it, expect, vi } from "vitest";
+import { GatewardAuth, type FetchLike } from "../src/index.js";
 import { stubFetch, fakeAccessToken, type StubResponse } from "./helpers.js";
 
 const BASE = "https://core.test";
@@ -155,6 +155,28 @@ describe("createFetch", () => {
 
     expect(bearerOf(calls[1]!.headers)).toMatch(/^Bearer /);
     expect(bearerOf(calls[2]!.headers)).toBeUndefined();
+  });
+
+  /// `fetch` sends `//evil.com/x` to evil.com, however much it looks like a path.
+  it("does not take another host for a relative URL", async () => {
+    const { fetch } = stubFetch([tokenResponse()]);
+    const auth = new GatewardAuth({ baseUrl: BASE, appId: APP, fetch });
+    await auth.login("a@b.co", "pw");
+    const signed: boolean[] = [];
+    const host = (async (_url, init) => {
+      signed.push(new Headers(init?.headers).has("authorization"));
+      return new Response("{}");
+    }) as FetchLike;
+    vi.stubGlobal("location", new URL(`${API}/app/`));
+    try {
+      const apiFetch = auth.createFetch({ fetch: host, origins: [API] });
+      for (const url of ["/orders", "orders", "//evil.com/x", "/\\evil.com/x"]) {
+        await apiFetch(url);
+      }
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    expect(signed).toEqual([true, true, false, false]);
   });
 
   it("accepts an origin written with a path or trailing slash", async () => {

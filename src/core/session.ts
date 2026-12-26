@@ -337,7 +337,7 @@ export abstract class AuthSession {
 
   /** Also disowns a request in flight, or its late answer would be cached for
    *  whoever signed in after it. */
-  private dropUser(): void {
+  protected dropUser(): void {
     this.cachedUser = null;
     this.userInFlight = null;
   }

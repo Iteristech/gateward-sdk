@@ -135,6 +135,20 @@ describe("GatewardAuth members", () => {
     expect(calls.map((c) => c.url)).toContain(`${BASE}/v1/auth/refresh`);
   });
 
+  it("does not report a saved change as failed when the refresh fails", async () => {
+    const { fetch } = stubFetch([
+      tokenResponse(),
+      { json: member("user-1", "member") },
+      meResponse("user-1"),
+      { status: 503, json: { error: "down" } },
+      { status: 503, json: { error: "down" } },
+      { status: 503, json: { error: "down" } },
+    ]);
+    const auth = new GatewardAuth({ baseUrl: BASE, appId: APP, fetch, retry: false });
+    await auth.login("admin@app.com", "pw");
+    expect((await auth.setMemberRole("user-1", "member")).role).toBe("member");
+  });
+
   it("does not refresh when changing someone else's role", async () => {
     const { fetch, calls } = stubFetch([
       tokenResponse(),
