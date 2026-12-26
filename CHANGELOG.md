@@ -9,6 +9,20 @@ que el SDK expone es `minor`; cambiar la firma de un método existente es
 
 ## [Unreleased]
 
+## [0.5.1] — 2026-12-26
+
+### Seguridad
+
+- `createFetch({ origins })` tomaba `//otro.com/x` por una ruta de tu propio sitio y le mandaba el token a `otro.com`. Solo pasaba si tu
+  app armaba la dirección con texto de alguien más, por ejemplo `"/" + entrada`. Ahora la resuelve igual que `fetch`.
+
+### Corregido
+
+- `localStorage.clear()` en otra pestaña no cerraba la sesión en esta: la pantalla seguía como dentro y cada llamada fallaba con 401.
+- Un par de tokens dañado en el almacenamiento hacía fallar todas las llamadas. Ahora cuenta como sesión cerrada.
+- `setMemberRole` sobre uno mismo fallaba si después no podía renovar el token, aunque el rol ya había cambiado.
+- `useSubscriptions` conservaba las listas de la persona anterior cuando otra pestaña entraba con otra cuenta.
+
 ## [0.5.0] — 2026-12-26
 
 Lo nuevo pide el Core 0.11.0; lo demás funciona también con 0.3.0.

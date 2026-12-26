@@ -110,19 +110,27 @@ export interface UseSubscriptions extends RequestState {
 /** The signed-in user's preferences across the app's lists. Loads once the
  *  session is authenticated. */
 export function useSubscriptions(): UseSubscriptions {
-  const { auth, isAuthenticated } = useAuth();
+  const { auth, user } = useAuth();
   const { track, ...state } = useRequestState();
   const [lists, setLists] = useState<MySubscription[] | null>(null);
+  const userId = user?.user_id;
+  // Another tab can sign someone else in while a request is under way.
+  const owner = useRef(userId);
 
   const refresh = useCallback(
-    () => track(async () => setLists(await auth.listSubscriptions())),
-    [auth, track],
+    () =>
+      track(async () => {
+        const loaded = await auth.listSubscriptions();
+        if (owner.current === userId) setLists(loaded);
+      }),
+    [auth, track, userId],
   );
 
   useEffect(() => {
-    if (isAuthenticated) void refresh();
-    else setLists(null);
-  }, [isAuthenticated, refresh]);
+    owner.current = userId;
+    setLists(null);
+    if (userId) void refresh();
+  }, [userId, refresh]);
 
   return {
     ...state,

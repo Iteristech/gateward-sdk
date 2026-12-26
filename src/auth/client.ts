@@ -191,10 +191,15 @@ export class GatewardAuth extends AuthSession {
       userId,
       role,
     );
-    const me = await this.getUser();
-    if (me.user_id === userId) {
-      await this.refresh();
-      await this.getUser({ force: true });
+    try {
+      const me = await this.getUser();
+      if (me.user_id === userId) {
+        await this.refresh();
+        await this.getUser({ force: true });
+      }
+    } catch {
+      // The role did change: failing here would say it did not.
+      this.dropUser();
     }
     return updated;
   }

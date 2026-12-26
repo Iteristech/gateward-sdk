@@ -51,8 +51,7 @@ export function createWebStorage(
   return {
     lockName: `gateward.refresh:${key}`,
     get(): TokenSet | null {
-      const raw = store.getItem(key);
-      return raw ? (JSON.parse(raw) as TokenSet) : null;
+      return parseTokens(store.getItem(key));
     },
     set(tokens: TokenSet): void {
       store.setItem(key, JSON.stringify(tokens));
@@ -64,7 +63,9 @@ export function createWebStorage(
       if (typeof window === "undefined") return () => {};
       // `storage` fires only in the OTHER tabs, so no self-echo to guard.
       const onStorage = (e: StorageEvent) => {
-        if (e.key !== key || (e.storageArea && e.storageArea !== store)) return;
+        // A null key is `localStorage.clear()`.
+        if (e.key !== key && e.key !== null) return;
+        if (e.storageArea && e.storageArea !== store) return;
         listener(parseTokens(e.newValue), parseTokens(e.oldValue));
       };
       window.addEventListener("storage", onStorage);
@@ -76,7 +77,11 @@ export function createWebStorage(
 function parseTokens(raw: string | null): TokenSet | null {
   if (!raw) return null;
   try {
-    return JSON.parse(raw) as TokenSet;
+    const stored = JSON.parse(raw) as TokenSet | null;
+    const usable =
+      typeof stored?.accessToken === "string" &&
+      typeof stored.refreshToken === "string";
+    return usable ? stored : null;
   } catch {
     return null;
   }

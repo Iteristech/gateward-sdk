@@ -139,4 +139,16 @@ describe("useSubscriptions", () => {
     });
     await waitFor(() => expect(result.current.lists?.[0]?.status).toBe("subscribed"));
   });
+
+  it("does not keep the lists of the previous person", async () => {
+    const tokens = { json: { access_token: fakeAccessToken(future()), refresh_token: "r", token_type: "Bearer", expires_in: 900 } };
+    const list = (status: string) => ({ json: [{ slug: "news", name: "News", description: null, status }] });
+    const bea = { json: { ...(meResponse.json as object), user_id: "user-2", email: "bea@app.com" } };
+    const { Wrapper, auth } = wrapperFor([tokens, meResponse, list("subscribed"), tokens, bea, list("none")]);
+    const { result } = renderHook(() => useSubscriptions(), { wrapper: Wrapper });
+    await act(async () => { await auth.login("ana@app.com", "pw"); });
+    await waitFor(() => expect(result.current.lists?.[0]?.status).toBe("subscribed"));
+    await act(async () => { await auth.login("bea@app.com", "pw"); });
+    await waitFor(() => expect(result.current.lists?.[0]?.status).toBe("none"));
+  });
 });
