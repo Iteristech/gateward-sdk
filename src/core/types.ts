@@ -23,6 +23,8 @@ export type MfaStatus = Schemas["MfaStatusResponse"];
 export type MfaEnrollment = Schemas["EnrollResponse"];
 export type MfaConfirmation = Schemas["ConfirmResponse"];
 export type SignInRefused = Schemas["SignInRefused"];
+/** What to draw. `rejected` says a token came and was no good. */
+export type CaptchaChallenge = Schemas["CaptchaChallenge"];
 /** `local_metadata` is arbitrary JSON in the contract; widened like
  *  {@link GatewardUser.metadata}. */
 export type MembershipResponse = Omit<

@@ -54,8 +54,8 @@ pnpm typecheck && pnpm test && pnpm build
 `gen:contract` ejecuta el binario `dump_openapi` del Core con cargo, así que necesita
 `../gateward-core` clonado al lado y en la rama `main` actualizada. No necesita un Core
 corriendo. `pnpm gen:types` regenera solo los tipos a partir del `openapi.json` actual.
-Regenerado el 2026-12-25 con el Core 0.8.0 (102 paths): suma los passkeys del panel,
-que son de administración. Regenerar no es por sí solo un release: ver
+Regenerado el 2026-12-26 con el `main` del Core que será 0.9.0 (103 paths): suma el reto
+contra bots. Regenerar no es por sí solo un release: ver
 [GUIDES/RELEASING.md](./GUIDES/RELEASING.md).
 
 ## Ramas y PR

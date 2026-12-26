@@ -1457,6 +1457,137 @@
         ]
       }
     },
+    "/v1/apps/{app_id}/captcha": {
+      "get": {
+        "tags": [
+          "captcha"
+        ],
+        "operationId": "get_captcha",
+        "parameters": [
+          {
+            "name": "app_id",
+            "in": "path",
+            "description": "App ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The app's challenge",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaptchaResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not platform admin"
+          },
+          "404": {
+            "description": "The app asks for none"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "captcha"
+        ],
+        "operationId": "put_captcha",
+        "parameters": [
+          {
+            "name": "app_id",
+            "in": "path",
+            "description": "App ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PutCaptchaRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Saved. It applies from the next request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaptchaResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Cloudflare does not know the secret or did not answer, a test key in a production app, a new site key without its secret, or no SECRETS_ENCRYPTION_KEY"
+          },
+          "403": {
+            "description": "Not platform admin"
+          },
+          "404": {
+            "description": "App not found"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "captcha"
+        ],
+        "operationId": "delete_captcha",
+        "parameters": [
+          {
+            "name": "app_id",
+            "in": "path",
+            "description": "App ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The app asks for nothing, and the keys are gone"
+          },
+          "403": {
+            "description": "Not platform admin"
+          },
+          "404": {
+            "description": "The app asks for none"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/v1/apps/{app_id}/email-provider": {
       "get": {
         "tags": [
@@ -4786,7 +4917,7 @@
             }
           },
           "400": {
-            "description": "Invalid policy or empty name"
+            "description": "Invalid policy, empty name, or a captcha test key in an app that becomes `production`"
           },
           "403": {
             "description": "Not platform admin"
@@ -4977,6 +5108,16 @@
               }
             }
           },
+          "403": {
+            "description": "The app asks for a challenge here: `captcha_required`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaptchaRequired"
+                }
+              }
+            }
+          },
           "429": {
             "description": "Rate limited"
           }
@@ -5029,7 +5170,7 @@
             "description": "Invalid credentials or locked/blocked"
           },
           "403": {
-            "description": "Email not verified, or a second factor is owed",
+            "description": "Email not verified, a second factor is owed, or the app asks for a challenge after a few tries",
             "content": {
               "application/json": {
                 "schema": {
@@ -5860,7 +6001,7 @@
             "description": "Validation error, or an invalid or expired invite_token"
           },
           "403": {
-            "description": "registration_mode keeps the door shut: `registration is closed`, `registration requires an invitation` or `registration is by waitlist`. Or the account was created and the app requires a second factor",
+            "description": "registration_mode keeps the door shut: `registration is closed`, `registration requires an invitation` or `registration is by waitlist`. Or the account was created and the app requires a second factor, or the app asks for a challenge: `captcha_required`",
             "content": {
               "application/json": {
                 "schema": {
@@ -6423,6 +6564,16 @@
           "401": {
             "description": "The form needs a signed-in user"
           },
+          "403": {
+            "description": "The app asks for a challenge here: `captcha_required`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaptchaRequired"
+                }
+              }
+            }
+          },
           "404": {
             "description": "No active form with that slug"
           },
@@ -6736,6 +6887,16 @@
           "400": {
             "description": "Invalid or disposable address"
           },
+          "403": {
+            "description": "The app asks for a challenge here: `captcha_required`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaptchaRequired"
+                }
+              }
+            }
+          },
           "404": {
             "description": "No active list with that slug"
           },
@@ -7004,7 +7165,14 @@
             "description": "Invalid or disposable address, or invalid metadata"
           },
           "403": {
-            "description": "The app does not run a waiting list: `waitlist is not enabled`"
+            "description": "The app does not run a waiting list: `waitlist is not enabled`. Or it asks for a challenge: `captcha_required`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaptchaRequired"
+                }
+              }
+            }
           },
           "429": {
             "description": "Rate limited"
@@ -7315,6 +7483,29 @@
           }
         }
       },
+      "AppCaptchaConfig": {
+        "type": "object",
+        "description": "`login` asks only after a few tries, with a 403 `captcha_required`; the rest ask\nevery time, so draw the widget with the form.",
+        "required": [
+          "provider",
+          "site_key",
+          "protects"
+        ],
+        "properties": {
+          "protects": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CaptchaAction"
+            }
+          },
+          "provider": {
+            "$ref": "#/components/schemas/CaptchaProvider"
+          },
+          "site_key": {
+            "type": "string"
+          }
+        }
+      },
       "AppConfigResponse": {
         "type": "object",
         "required": [
@@ -7331,6 +7522,17 @@
           "app_id": {
             "type": "string",
             "format": "uuid"
+          },
+          "captcha": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AppCaptchaConfig",
+                "description": "CAPTCHA-001: present when some endpoint asks for a challenge."
+              }
+            ]
           },
           "environment": {
             "type": "string",
@@ -7486,6 +7688,90 @@
             "type": "integer",
             "format": "int64",
             "description": "Messages queued, one per active subscriber who is not suppressed."
+          }
+        }
+      },
+      "CaptchaAction": {
+        "type": "string",
+        "description": "CAPTCHA-001: what an app can put behind a challenge.",
+        "enum": [
+          "register",
+          "login",
+          "forgot_password",
+          "forms",
+          "lists",
+          "waitlist"
+        ]
+      },
+      "CaptchaChallenge": {
+        "type": "object",
+        "description": "What the client needs to draw the widget.",
+        "required": [
+          "provider",
+          "site_key",
+          "rejected"
+        ],
+        "properties": {
+          "provider": {
+            "$ref": "#/components/schemas/CaptchaProvider"
+          },
+          "rejected": {
+            "type": "boolean",
+            "description": "A token came and it was not good: draw the widget again, each one works once."
+          },
+          "site_key": {
+            "type": "string"
+          }
+        }
+      },
+      "CaptchaProvider": {
+        "type": "string",
+        "enum": [
+          "turnstile"
+        ]
+      },
+      "CaptchaRequired": {
+        "type": "object",
+        "description": "The 403 of a protected endpoint. `error` is `captcha_required`.",
+        "required": [
+          "error",
+          "captcha"
+        ],
+        "properties": {
+          "captcha": {
+            "$ref": "#/components/schemas/CaptchaChallenge"
+          },
+          "error": {
+            "type": "string"
+          }
+        }
+      },
+      "CaptchaResponse": {
+        "type": "object",
+        "description": "The secret is never returned, in any shape.",
+        "required": [
+          "site_key",
+          "protects",
+          "login_free_attempts",
+          "updated_at"
+        ],
+        "properties": {
+          "login_free_attempts": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "protects": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CaptchaAction"
+            }
+          },
+          "site_key": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },
@@ -8409,6 +8695,13 @@
           "email"
         ],
         "properties": {
+          "captcha_token": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "CAPTCHA-001: what the widget returned, when the app asks for it here."
+          },
           "email": {
             "type": "string"
           }
@@ -8906,6 +9199,13 @@
           "email"
         ],
         "properties": {
+          "captcha_token": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "CAPTCHA-001: what the widget returned, when the app asks for it here."
+          },
           "consent_source": {
             "type": [
               "string",
@@ -9778,6 +10078,41 @@
           }
         }
       },
+      "PutCaptchaRequest": {
+        "type": "object",
+        "required": [
+          "site_key",
+          "protects"
+        ],
+        "properties": {
+          "login_free_attempts": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Sign-ins with an address, or from a network, before `login` starts to ask: 0 to\n10, 3 by default. 0 asks every time."
+          },
+          "protects": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CaptchaAction"
+            },
+            "description": "Where to ask. Empty keeps the keys and asks nowhere."
+          },
+          "secret": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Its secret key. Checked with Cloudflare before it is stored. Omit it to keep the\nstored one, which only works while the site key stays the same."
+          },
+          "site_key": {
+            "type": "string",
+            "description": "The site key of a Turnstile widget. Public."
+          }
+        }
+      },
       "PutEmailProviderRequest": {
         "type": "object",
         "required": [
@@ -10012,6 +10347,13 @@
           "password"
         ],
         "properties": {
+          "captcha_token": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "CAPTCHA-001: what the widget returned, when the app asks for it here."
+          },
           "email": {
             "type": "string"
           },
@@ -10477,11 +10819,21 @@
       },
       "SignInRefused": {
         "type": "object",
-        "description": "The 403 of a sign-in whose password was right. `error` is `mfa_required`\nwhen a second factor is owed, and only then are the other two present.",
+        "description": "The 403 of a sign-in. `error` is `mfa_required` when the password was right and a\nsecond factor is owed, and only then are the next two present. It is\n`captcha_required` when the app asks for a challenge first.",
         "required": [
           "error"
         ],
         "properties": {
+          "captcha": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CaptchaChallenge"
+              }
+            ]
+          },
           "enrolled": {
             "type": [
               "boolean",
@@ -10545,6 +10897,13 @@
           "values"
         ],
         "properties": {
+          "captcha_token": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "CAPTCHA-001: what the widget returned, when the app asks for it here.\nA signed-in user does not need it."
+          },
           "honeypot": {
             "type": [
               "string",
@@ -10587,6 +10946,13 @@
           "email"
         ],
         "properties": {
+          "captcha_token": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "CAPTCHA-001: what the widget returned, when the app asks for it here."
+          },
           "consent_source": {
             "type": [
               "string",
@@ -11362,6 +11728,10 @@
     {
       "name": "webhooks",
       "description": "Signed event webhooks per app (Fase 3)"
+    },
+    {
+      "name": "captcha",
+      "description": "Per-app challenge against bots (platform admin)"
     },
     {
       "name": "email",

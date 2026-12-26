@@ -22,6 +22,9 @@ export interface SubmitFormOptions {
   /** When the form was shown, epoch ms. A post much faster than the form's
    *  `min_fill_seconds` is held as spam. */
   startedAt?: number;
+  /** What the widget returned, for an app that draws it with the form. Not
+   *  needed with `onCaptcha`. */
+  captchaToken?: string;
   /** Sent as the signed-in user, for forms that need a session. */
   bearer?: string;
 }
@@ -40,6 +43,7 @@ export async function submitForm(
       values,
       ...(opts.honeypot ? { honeypot: opts.honeypot } : {}),
       ...(opts.startedAt !== undefined ? { started_at: opts.startedAt } : {}),
+      ...(opts.captchaToken ? { captcha_token: opts.captchaToken } : {}),
     },
   });
 }
