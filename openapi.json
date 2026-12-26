@@ -6,7 +6,7 @@
     "license": {
       "name": "Proprietary"
     },
-    "version": "0.10.0"
+    "version": "0.11.0"
   },
   "paths": {
     "/.well-known/jwks.json": {
@@ -6995,6 +6995,55 @@
         ]
       }
     },
+    "/v1/auth/me/apps": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "MFA-002: one account serves every app of its identity pool, so a new password or a second\nfactor changes all of these.",
+        "operationId": "list_my_apps",
+        "responses": {
+          "200": {
+            "description": "The apps the signed-in person has an account in, oldest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MyApp"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "An API key: it acts for a service account, not for a person",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/v1/auth/me/subscriptions": {
       "get": {
         "tags": [
@@ -7985,7 +8034,7 @@
         "tags": [
           "auth"
         ],
-        "summary": "Plan V6 §13.1: the same response whether the email was new or already\nexisted in this identity_pool, and login happens as a separate call.",
+        "summary": "Plan V6 §13.1: the same response whether the email was new or already\nexisted in this identity_pool, and login happens as a separate call.\nJOIN-001: for an account of another app of the pool, the code in the email adds this one.",
         "description": "APP-POLICY-001 gives an app an opt-out: with\n`require_email_verification = false` the user is created active and\nregistration returns tokens directly. That trades away §13.1's\nanti-enumeration property — a duplicate email gets no tokens, which is\nobservable — so it's an explicit per-app decision, off by default.",
         "operationId": "register",
         "parameters": [
@@ -8163,7 +8212,7 @@
         "tags": [
           "auth"
         ],
-        "summary": "Plan V6 §12. No AppContext needed — same reasoning as reset_password.",
+        "summary": "Plan V6 §12. No AppContext needed — same reasoning as reset_password.\nJOIN-001: the code of an account that registered in another app of its pool also adds that app.",
         "operationId": "verify_email",
         "requestBody": {
           "content": {
@@ -8181,6 +8230,16 @@
           },
           "400": {
             "description": "Invalid or expired token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The code was to add this app to an account, and the app closed its registration since",
             "content": {
               "application/json": {
                 "schema": {
@@ -12480,6 +12539,41 @@
           "recovery_codes_left": {
             "type": "integer",
             "format": "int64"
+          }
+        }
+      },
+      "MyApp": {
+        "type": "object",
+        "required": [
+          "app_id",
+          "name",
+          "role",
+          "status",
+          "joined_at",
+          "is_current"
+        ],
+        "properties": {
+          "app_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "is_current": {
+            "type": "boolean",
+            "description": "The app this session belongs to."
+          },
+          "joined_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "$ref": "#/components/schemas/MembershipRole"
+          },
+          "status": {
+            "type": "string",
+            "description": "`active`, or what the app's admins left it as: only an active one can sign in."
           }
         }
       },
