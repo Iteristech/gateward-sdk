@@ -186,6 +186,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/launch-checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What is missing before real people use this Gateward. It cannot see backups, nor
+         *     whether anyone has restored one.
+         */
+        get: operations["list_launch_checks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/platform-admins": {
         parameters: {
             query?: never;
@@ -2198,6 +2218,17 @@ export interface components {
             reason: string;
         };
         BroadcastRequest: {
+            /**
+             * Format: uuid
+             * @description The `next` of the previous slice.
+             */
+            after?: string | null;
+            /**
+             * Format: int64
+             * @description Sends to this many people at most, 1 to 5000. Without it, a list with more
+             *     than 5000 answers 400 instead of reaching only some of them.
+             */
+            limit?: number | null;
             locale?: string | null;
             subject?: string | null;
             /** @description Name of a stored template. Alternative to `subject` + `text`. */
@@ -2212,6 +2243,11 @@ export interface components {
             };
         };
         BroadcastResponse: {
+            /**
+             * Format: uuid
+             * @description Pass it as `after` to reach the rest. `null` when nobody is left.
+             */
+            next?: string | null;
             /**
              * Format: int64
              * @description Messages queued, one per active subscriber who is not suppressed.
@@ -2671,10 +2707,10 @@ export interface components {
             account_status?: null | components["schemas"]["AccountStatus"];
             email: string;
             /**
-             * @description Imported users come from a system where they already existed, so both
-             *     default to "already good": active and verified. An API key of an app that
-             *     shares its identity pool cannot vouch for an address: there it defaults to
-             *     `false`, and `true` fails the row.
+             * @description Imported users come from a system where they already existed, so it
+             *     defaults to `true`. An API key of an app that shares its identity pool
+             *     cannot vouch for an address: there it defaults to `false`, and `true`
+             *     fails the row.
              */
             email_verified?: boolean | null;
             /** @description Written to the membership's `local_metadata` (name, tier, legacy id). */
@@ -2759,6 +2795,32 @@ export interface components {
         };
         JwksResponse: {
             keys: components["schemas"]["Jwk"][];
+        };
+        /**
+         * @description LAUNCH-001: something to fix before real people sign up.
+         * @enum {string}
+         */
+        LaunchCheck: "secrets_key_missing" | "issuer_not_https" | "proxy_not_trusted" | "admins_without_second_factor" | "platform_email_missing" | "single_admin" | "dashboard_url_missing" | "leaked_passwords_allowed" | "app_email_missing" | "app_email_failing" | "insecure_address" | "email_not_verified" | "weak_passwords" | "signup_without_captcha";
+        LaunchCheckApp: {
+            /** Format: uuid */
+            ecosystem_id: string;
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
+        LaunchChecksResponse: {
+            /** @description Active apps with `environment: production`. The others are not checked. */
+            apps_checked: number;
+            /** @description Only what is missing, the platform first. */
+            findings: components["schemas"]["LaunchFinding"][];
+        };
+        LaunchFinding: {
+            app?: null | components["schemas"]["LaunchCheckApp"];
+            check: components["schemas"]["LaunchCheck"];
+            /** Format: int64 */
+            count?: number | null;
+            /** @description `false`: a recommendation. */
+            required: boolean;
         };
         ListApiKeysQuery: {
             /** Format: uuid */
@@ -2927,7 +2989,7 @@ export interface components {
             purpose: string;
             /** Format: date-time */
             sent_at?: string | null;
-            /** @description `auth` (sent inline by the Core), `api` or `broadcast`. */
+            /** @description `auth` (sent inline by the Core), `api` (one message) or `broadcast` (to a list). */
             source: string;
             /** @description `pending` | `sending` | `sent` | `failed`. */
             status: string;
@@ -3935,6 +3997,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ActivityHour"][];
+                };
+            };
+            /** @description Not platform admin */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_launch_checks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What is missing */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LaunchChecksResponse"];
                 };
             };
             /** @description Not platform admin */
@@ -5911,6 +6002,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            /** @description Mailed ones only: 3 an hour per address, 5000 a day per app */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     revoke_invitation: {
@@ -5988,6 +6088,15 @@ export interface operations {
             };
             /** @description No pending invitation with that ID in this app */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 3 an hour per address, 5000 a day per app */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8139,7 +8248,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The app's active lists and the caller's state on each */
+            /** @description The app's active lists and the caller's state on each; always `none` until their email is verified */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -8182,6 +8291,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SubscriptionStatusResponse"];
+                };
+            };
+            /** @description The caller's email is not verified, or cannot receive lists */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description Not authenticated */

@@ -209,6 +209,22 @@ describe("GatewardServer access and messaging", () => {
     expect(calls[2]!.url).toBe(`${BASE}/v1/apps/${APP}/lists/news/broadcasts`);
   });
 
+  it("writes to a long list in slices", async () => {
+    const { gw, calls } = server([
+      { status: 202, json: { queued: 5000, next: "s-5000" } },
+      { status: 202, json: { queued: 12, next: null } },
+      { status: 202, json: { queued: 7 } },
+    ]);
+    const message = { subject: "Hello", text: "Body", limit: 5000 };
+    const first = await gw.broadcastSlice(APP, "news", message);
+    expect(first).toEqual({ queued: 5000, next: "s-5000" });
+    const rest = await gw.broadcastSlice(APP, "news", { ...message, after: first.next! });
+    expect(rest).toEqual({ queued: 12, next: null });
+    expect(calls.map((c) => c.body)).toEqual([message, { ...message, after: "s-5000" }]);
+    // A Core before 0.13.0 does not send `next`.
+    expect(await gw.broadcastSlice(APP, "news", message)).toEqual({ queued: 7, next: null });
+  });
+
   it("manages suppressions by address", async () => {
     const { gw, calls } = server([{ json: { suppressed: true, reason: "bounce" } }, { json: {} }, { status: 204 }]);
     const status = await gw.checkSuppression(APP, "a@b.co");
