@@ -7157,7 +7157,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Entries released; each got an invitation */
+            /** @description Entries released; each got an invitation. An address already mailed 3 invitations this hour is left where it was */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -7186,6 +7186,15 @@ export interface operations {
             };
             /** @description App not found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description More than 5000 invitation mails in a day for the app */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

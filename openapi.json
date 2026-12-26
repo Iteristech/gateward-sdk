@@ -5549,7 +5549,7 @@
         },
         "responses": {
           "200": {
-            "description": "Entries released; each got an invitation",
+            "description": "Entries released; each got an invitation. An address already mailed 3 invitations this hour is left where it was",
             "content": {
               "application/json": {
                 "schema": {
@@ -5580,6 +5580,16 @@
           },
           "404": {
             "description": "App not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "More than 5000 invitation mails in a day for the app",
             "content": {
               "application/json": {
                 "schema": {
