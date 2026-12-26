@@ -23,6 +23,8 @@ export type MfaStatus = Schemas["MfaStatusResponse"];
 export type MfaEnrollment = Schemas["EnrollResponse"];
 export type MfaConfirmation = Schemas["ConfirmResponse"];
 export type SignInRefused = Schemas["SignInRefused"];
+/** What to draw. `rejected` says a token came and was no good. */
+export type CaptchaChallenge = Schemas["CaptchaChallenge"];
 /** `local_metadata` is arbitrary JSON in the contract; widened like
  *  {@link GatewardUser.metadata}. */
 export type MembershipResponse = Omit<
@@ -42,6 +44,8 @@ export type NotificationRecord = Schemas["NotificationResponse"];
 export type NotificationTemplate = Schemas["TemplateResponse"];
 export type MailingList = Schemas["ListResponse"];
 export type Subscriber = Schemas["SubscriberResponse"];
+/** One app the signed-in person has an account in. `is_current` is this one. */
+export type MyApp = Schemas["MyApp"];
 export type MySubscription = Schemas["MySubscription"];
 export type SuppressionStatus = Schemas["SuppressionResponse"];
 export type PublicForm = Schemas["PublicFormResponse"];

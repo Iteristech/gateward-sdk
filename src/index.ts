@@ -19,7 +19,12 @@ export {
   createAuthedFetch,
   type AuthedFetchOptions,
 } from "./core/authed-fetch.js";
-export { GatewardError, MfaRequiredError } from "./core/errors.js";
+export {
+  CaptchaRequiredError,
+  GatewardError,
+  MfaRequiredError,
+} from "./core/errors.js";
+export { turnstile, type OnCaptcha } from "./core/captcha.js";
 export {
   MemoryStorage,
   createWebStorage,
@@ -61,6 +66,7 @@ export type {
 } from "./core/members.js";
 export type {
   AppConfig,
+  CaptchaChallenge,
   PasswordPolicy,
   GatewardClaims,
   GatewardUser,
@@ -80,6 +86,7 @@ export type {
   ForgotPasswordResponse,
   ResendVerificationEmailResponse,
   RegistrationMode,
+  MyApp,
   MySubscription,
   PublicForm,
   FormField,

@@ -18,6 +18,9 @@ export interface SubscribeOptions {
   consentSource?: string;
   /** Which privacy notice or wording the person agreed to. */
   consentVersion?: string;
+  /** What the widget returned, for an app that draws it with the form. Not
+   *  needed with `onCaptcha`. */
+  captchaToken?: string;
 }
 
 /** Resolves the same way whether or not the address was already subscribed.
@@ -34,6 +37,7 @@ export async function subscribe(
       ...(opts.locale ? { locale: opts.locale } : {}),
       ...(opts.consentSource ? { consent_source: opts.consentSource } : {}),
       ...(opts.consentVersion ? { consent_version: opts.consentVersion } : {}),
+      ...(opts.captchaToken ? { captcha_token: opts.captchaToken } : {}),
     },
   });
 }
@@ -136,8 +140,8 @@ export function listTemplates(
 }
 
 /** A template named after an authentication kind (`verification`,
- *  `password_reset`, `email_change`, `invitation`, `waitlist_confirm`,
- *  `list_confirm`) replaces that email's wording and must contain `{{token}}`.
+ *  `password_reset`, `email_change`, `invitation`, `app_join`,
+ *  `waitlist_confirm`, `list_confirm`) replaces that email's wording and must contain `{{token}}`.
  *  Any other name is one you send by name. */
 export function putTemplate(
   http: HttpClient,

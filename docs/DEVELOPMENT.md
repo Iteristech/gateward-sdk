@@ -13,7 +13,7 @@ pnpm install --frozen-lockfile
 ## Gate
 
 Lo mismo que corre CI en `.github/workflows/ci.yml`, en este orden. Ejecutado el
-2026-12-25 sobre `v0.3.1`: los tres pasaron, 233 tests en 19 archivos.
+2026-12-26 sobre `v0.5.0`: los tres pasaron, 241 tests en 20 archivos.
 
 ```bash
 pnpm typecheck
@@ -23,6 +23,18 @@ pnpm build
 
 CI lo corre en Node 20 y 22. Un PR no se mergea en rojo. `pnpm dev` y `pnpm test:watch`
 son para iterar, no cuentan como gate.
+
+## Contra un Core real
+
+`pnpm test` usa stubs. `pnpm test:live` ejercita el ciclo completo contra un Core en esta máquina: registro con y sin
+verificación, login, refresh, logout, reset, segundo factor y verificación del token en un backend. Recibe los correos
+él mismo. No corre en CI y se niega a apuntar a otro host, porque crea apps y usuarios.
+
+```bash
+GATEWARD_CORE_URL=http://localhost:8080 GATEWARD_DEV_ADMIN_PASSWORD=... pnpm test:live
+```
+
+El Core necesita `SECRETS_ENCRYPTION_KEY` para el segundo factor. Correrlo antes de cada release.
 
 ## Contrato con el Core
 
@@ -42,8 +54,8 @@ pnpm typecheck && pnpm test && pnpm build
 `gen:contract` ejecuta el binario `dump_openapi` del Core con cargo, así que necesita
 `../gateward-core` clonado al lado y en la rama `main` actualizada. No necesita un Core
 corriendo. `pnpm gen:types` regenera solo los tipos a partir del `openapi.json` actual.
-Comprobado el 2026-10-28 con `gen:contract` completo contra el Core en `954618b`: `openapi.json`
-y `src/generated/api.ts` sin cambios (79 paths). Regenerar no es por sí solo un release: ver
+Regenerado el 2026-12-26 con el Core 0.10.0 (108 paths): suma bloqueos, alertas y el cierre de todas
+las sesiones de una app, que son de administración. Regenerar no es por sí solo un release: ver
 [GUIDES/RELEASING.md](./GUIDES/RELEASING.md).
 
 ## Ramas y PR

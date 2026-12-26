@@ -12,11 +12,13 @@ en [ARCHITECTURE/SESSION.md](../ARCHITECTURE/SESSION.md).
    `app_id`.
 2. Si tu backend va a verificar tokens o emitir eventos, crea una API key con
    los scopes que necesite (`events:write`, `users:read_app`, …).
-3. Agrega el origen de tu app a `CORS_ALLOWED_ORIGINS` del Core. Sin esto el
+3. Agrega el origen de tu frontend a `allowed_origins` de la app. Sin esto el
    browser no puede hablarle.
 
+Todavía no está en npm; se instala desde el tarball del release:
+
 ```bash
-pnpm add @gateward/sdk
+pnpm add https://github.com/Iteristech/gateward-sdk/releases/download/v0.5.0/gateward-sdk-0.5.0.tgz
 ```
 
 ## Mapa de equivalencias
@@ -211,7 +213,7 @@ app real solo cuando el flujo completo funcione contra la de test.
 ## Checklist
 
 - [ ] App aprovisionada, `app_id` a mano
-- [ ] Origen en `CORS_ALLOWED_ORIGINS` del Core
+- [ ] Origen en `allowed_origins` de la app
 - [ ] Storage elegido (`createWebStorage`, + `withSessionMarker` si hay SSR)
 - [ ] Provider montado, `status === "loading"` renderiza un spinner **y no** la
       pantalla de login

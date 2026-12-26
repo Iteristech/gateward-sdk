@@ -117,6 +117,16 @@ describe("GatewardAuth", () => {
     expect(calls.map((c) => c.url)).toContain(`${BASE}/v1/auth/refresh`);
   });
 
+  it("listMyApps asks for the apps of the caller", async () => {
+    const apps = [{ app_id: APP, name: "Shop", role: "member", status: "active", is_current: true }];
+    const { fetch, calls } = stubFetch([tokenResponse(future()), { json: apps }]);
+    const auth = new GatewardAuth({ baseUrl: BASE, appId: APP, fetch });
+    await auth.login("a@b.co", "pw");
+
+    expect(await auth.listMyApps()).toEqual(apps);
+    expect(calls[1]?.url).toBe(`${BASE}/v1/auth/me/apps`);
+  });
+
   it("logout clears tokens even if the server call fails", async () => {
     const { fetch } = stubFetch([
       tokenResponse(future()),
