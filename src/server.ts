@@ -43,6 +43,7 @@ import {
 import {
   addSuppression,
   broadcast,
+  broadcastSlice,
   checkSuppression,
   createMailingList,
   deleteMailingList,
@@ -58,6 +59,8 @@ import {
   sendNotification,
   updateMailingList,
   type BroadcastInput,
+  type BroadcastSlice,
+  type BroadcastSliceInput,
   type CreateMailingListInput,
   type SendNotificationInput,
 } from "./core/messaging.js";
@@ -355,9 +358,20 @@ export class GatewardServer {
   }
 
   /** One message per active, unsuppressed subscriber, each with their own
-   *  unsubscribe link. Returns how many were queued. */
+   *  unsubscribe link. Returns how many were queued. A list with more than 5000
+   *  people is refused: use `broadcastSlice`. */
   broadcast(appId: string, slug: string, input: BroadcastInput): Promise<number> {
     return broadcast(this.http, { apiKey: this.apiKey }, appId, slug, input);
+  }
+
+  /** Writes to part of a long list and says where to go on. Keep `next`: starting
+   *  over writes twice to those who already have it. Needs Core 0.13.0. */
+  broadcastSlice(
+    appId: string,
+    slug: string,
+    input: BroadcastSliceInput,
+  ): Promise<BroadcastSlice> {
+    return broadcastSlice(this.http, { apiKey: this.apiKey }, appId, slug, input);
   }
 
   checkSuppression(appId: string, email: string): Promise<SuppressionStatus> {
@@ -444,6 +458,8 @@ export type { PutFormInput, SubmissionStatus } from "./core/forms.js";
 export type { VerifyTokenOptions } from "./jwt/verify.js";
 export type {
   BroadcastInput,
+  BroadcastSlice,
+  BroadcastSliceInput,
   CreateMailingListInput,
   SendNotificationInput,
 } from "./core/messaging.js";
