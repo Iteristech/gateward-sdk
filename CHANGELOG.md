@@ -9,6 +9,13 @@ que el SDK expone es `minor`; cambiar la firma de un método existente es
 
 ## [Unreleased]
 
+## [0.6.0] — 2026-12-26
+
+### Añadido
+
+- `broadcastSlice` escribe a una parte de una lista de más de 5000 personas y dice por dónde seguir. Pide el Core 0.13.0. `broadcast`
+  sigue igual.
+
 ## [0.5.1] — 2026-12-26
 
 ### Seguridad

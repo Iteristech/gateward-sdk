@@ -28,7 +28,7 @@ Cada tag `vX.Y.Z` crea un GitHub Release con el tarball ya compilado. Se instala
 URL, sin clonar ni compilar:
 
 ```bash
-pnpm add https://github.com/Iteristech/gateward-sdk/releases/download/v0.5.1/gateward-sdk-0.5.1.tgz
+pnpm add https://github.com/Iteristech/gateward-sdk/releases/download/v0.6.0/gateward-sdk-0.6.0.tgz
 ```
 
 Para desarrollar el SDK junto a una app, el repo clonado al lado, como hacen el dashboard y el demo:
@@ -724,6 +724,19 @@ const lists = await auth.listSubscriptions(); // subscribed | pending | unsubscr
 await auth.setSubscription("novedades", true);
 ```
 
+Las preferencias piden el correo verificado: sin eso, desde el Core 0.13.0, `listSubscriptions` dice `none` en todas y
+`setSubscription` da 400.
+
+Desde tu backend, `broadcast` escribe a listas de hasta 5000 personas. Una más larga va por partes (Core 0.13.0):
+
+```ts
+let after = saved; // guarda `next` tras cada parte: empezar de nuevo escribe dos veces a los primeros
+do {
+  const part = await gw.broadcastSlice(appId, "novedades", { subject, text, limit: 5000, after });
+  after = part.next ?? undefined;
+} while (after);
+```
+
 ### Formularios de contacto
 
 ```ts
@@ -770,7 +783,7 @@ a la que se mostró el formulario.
 |---|---|
 | `invitations:write` | `createInvitations`, `listInvitations`, `revokeInvitation`, `resendInvitation` |
 | `waitlist:manage` | `listWaitlist`, `waitlistStats`, `getWaitlistEntry`, `confirmWaitlistEntry`, `exportWaitlist`, `releaseWaitlist`, `deleteWaitlistEntry` |
-| `notifications:send` | `sendNotification`, `listNotifications`, `getNotification`, `listTemplates`, `putTemplate`, `deleteTemplate`, `broadcast` |
+| `notifications:send` | `sendNotification`, `listNotifications`, `getNotification`, `listTemplates`, `putTemplate`, `deleteTemplate`, `broadcast`, `broadcastSlice` |
 | `lists:manage` | `listMailingLists`, `createMailingList`, `updateMailingList`, `deleteMailingList`, `listSubscribers`, `deleteSubscriber`, `checkSuppression`, `addSuppression`, `removeSuppression` |
 | `forms:manage` | `listForms`, `getFormDefinition`, `putForm`, `deleteForm`, `listSubmissions`, `getSubmission`, `updateSubmission`, `deleteSubmission` |
 
