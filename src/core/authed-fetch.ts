@@ -90,11 +90,16 @@ function sign(
 function shouldSign(url: string, origins: string[] | undefined): boolean {
   if (!origins) return true;
   try {
-    return origins.includes(new URL(url).origin);
+    // Resolved as `fetch` will: `//other.com/x` is not relative to this origin.
+    return origins.includes(new URL(url, pageUrl()).origin);
   } catch {
-    // Relative URLs are same-origin by definition.
-    return typeof location !== "undefined" && origins.includes(location.origin);
+    return false;
   }
+}
+
+function pageUrl(): string | undefined {
+  if (typeof document !== "undefined") return document.baseURI;
+  return typeof location === "undefined" ? undefined : location.href;
 }
 
 function urlOf(input: RequestInfo | URL): string {
