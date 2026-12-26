@@ -28,7 +28,7 @@ Cada tag `vX.Y.Z` crea un GitHub Release con el tarball ya compilado. Se instala
 URL, sin clonar ni compilar:
 
 ```bash
-pnpm add https://github.com/Iteristech/gateward-sdk/releases/download/v0.3.1/gateward-sdk-0.3.1.tgz
+pnpm add https://github.com/Iteristech/gateward-sdk/releases/download/v0.4.0/gateward-sdk-0.4.0.tgz
 ```
 
 Para desarrollar el SDK junto a una app, el repo clonado al lado, como hacen el dashboard y el demo:
@@ -500,8 +500,8 @@ Ver el módulo `src/lib/gateward/` del repo `gateward-dashboard`.
 ## Errores y observabilidad
 
 Toda respuesta no-2xx (o fallo de red) lanza `GatewardError` con `.status` y `.body`,
-más los helpers `.isUnauthorized` / `.isForbidden` / `.isRateLimited`. `MfaRequiredError` es una
-subclase: [Segundo factor](#segundo-factor-mfa).
+más los helpers `.isUnauthorized` / `.isForbidden` / `.isRateLimited`. Dos subclases tienen su sección: `MfaRequiredError`
+([Segundo factor](#segundo-factor-mfa)) y `CaptchaRequiredError` ([Reto contra bots](#reto-contra-bots-captcha)).
 
 Para logging/metrics, pasá `hooks` a cualquier cliente:
 
@@ -580,8 +580,8 @@ mismos registros. Producción nunca se mezcla con eso.
   stg pasa la lista de arriba. Así ninguno puede apuntar al otro Core sin que
   el SDK falle.
 - Si la app corre en el navegador en `http://localhost:PUERTO`, ese origen va en
-  `allowed_origins` del app y en `CORS_ALLOWED_ORIGINS` del Core de stg (no
-  verificado que ya esté). Desde servidor no hace falta.
+  `allowed_origins` del app. Tarda hasta 30 segundos en aplicar y no pide reiniciar
+  el Core. Desde servidor no hace falta.
 - Stg es compartida: sin datos reales de clientes. Usuarios de prueba con
   prefijo, por ejemplo `test+nombre@`.
 
@@ -643,6 +643,32 @@ poder distinguir los dos casos.
 
 `GatewardAuth` también expone: `forgotPassword(email)`, `resetPassword(token, newPassword)`,
 `verifyEmail(token)`, `resendVerificationEmail(email)`.
+
+## Reto contra bots (captcha)
+
+Pide el Core 0.9.0. Si tu app tiene encendido el reto de Turnstile, el Core contesta 403 `captcha_required` en los puntos que
+elegiste. Di dónde dibujarlo y el SDK hace el resto: lo muestra solo cuando hace falta y repite la petición con el token.
+
+```ts
+import { GatewardAuth, turnstile } from "@gateward/sdk";
+
+const auth = new GatewardAuth({
+  baseUrl,
+  appId,
+  onCaptcha: turnstile("#captcha", { theme: "auto" }), // un <div id="captcha"></div> en el formulario
+});
+await auth.login(email, password); // tras unos intentos fallidos aparece el widget y sigue solo
+```
+
+- Vale para `register`, `login`, `forgotPassword`, `submitForm`, `subscribeToList` y `joinWaitlist`, también desde React: en
+  `<GatewardProvider config={config}>`, con `config` fuera del componente.
+- Tu Content-Security-Policy debe permitir `https://challenges.cloudflare.com` en `script-src` y `frame-src`. Si ya cargas tú el
+  script de Turnstile, con un nonce por ejemplo, el SDK usa ese.
+- `onCaptcha` puede ser tuyo: una función que recibe `{ provider, site_key, rejected }` y devuelve el token. Si falla, la llamada
+  falla con ese error.
+- Para dibujarlo junto con el formulario, `getAppConfig()` trae `captcha` con la llave pública y lo que protege. Pasa el token como
+  `captchaToken` en las opciones de la llamada. Cada token sirve una vez.
+- Sin `onCaptcha`, la llamada lanza `CaptchaRequiredError`, con `.captcha`.
 
 ## Acceso controlado, lista de espera, listas y formularios
 

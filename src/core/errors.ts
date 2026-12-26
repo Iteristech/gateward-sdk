@@ -1,3 +1,5 @@
+import type { CaptchaChallenge } from "./types.js";
+
 /** Every CommonJS entry bundles its own copy of these classes, so `instanceof`
  *  looks for a shared mark: an error from `/server` is one from the main entry. */
 const KINDS = Symbol.for("@gateward/sdk/error-kinds");
@@ -80,5 +82,27 @@ export class MfaRequiredError extends GatewardError {
    *  reporters that dump an error's fields don't send it. */
   get mfaToken(): string {
     return this.#mfaToken;
+  }
+}
+
+/** The app asks for a challenge here. With `onCaptcha` in the client's options
+ *  this only surfaces when the new token is refused too. */
+export class CaptchaRequiredError extends GatewardError {
+  readonly captcha: CaptchaChallenge;
+
+  constructor(captcha: CaptchaChallenge) {
+    super("Gateward 403: captcha_required", 403, { error: "captcha_required", captcha });
+    this.name = "CaptchaRequiredError";
+    this.captcha = captcha;
+  }
+
+  override get [KINDS](): readonly string[] {
+    return ["GatewardError", "CaptchaRequiredError"];
+  }
+
+  static override [Symbol.hasInstance](value: unknown): boolean {
+    return this === CaptchaRequiredError
+      ? isKind("CaptchaRequiredError", value)
+      : Function.prototype[Symbol.hasInstance].call(this, value);
   }
 }

@@ -9,6 +9,16 @@ que el SDK expone es `minor`; cambiar la firma de un método existente es
 
 ## [Unreleased]
 
+## [0.4.0] — 2026-12-26
+
+El reto contra bots pide el Core 0.9.0; lo demás funciona también con 0.3.0.
+
+### Añadido
+
+- Reto contra bots, con el Core 0.9.0: `onCaptcha` en las opciones del cliente y `turnstile("#captcha")` para dibujar el widget de
+  Cloudflare solo cuando el Core lo pide. También `captchaToken` en `register`, `login`, `forgotPassword`, `submitForm`,
+  `subscribeToList` y `joinWaitlist`, y `CaptchaRequiredError`. Con un Core anterior nada cambia.
+
 ### Corregido
 
 - El comentario de `register` mandaba a revisar `isAuthenticated`, que solo existe en `useAuth()`. Con el cliente solo, mira si la respuesta trae `access_token`.
