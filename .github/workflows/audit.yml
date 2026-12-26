@@ -1,0 +1,34 @@
+name: Audit
+
+# DEPS-002: known vulnerabilities in the dependencies. On its own so that an
+# advisory published today does not stop an unrelated change.
+on:
+  pull_request:
+    paths: [package.json, pnpm-lock.yaml, .github/workflows/audit.yml]
+  schedule:
+    - cron: "0 13 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  audit:
+    # A PR from a fork runs on GitHub-hosted, like the rest of the CI.
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || fromJSON('["self-hosted","sbk-small"]') }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        with:
+          version: 10
+          cache: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - run: pnpm audit --audit-level high

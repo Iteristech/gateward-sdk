@@ -3,6 +3,7 @@ import {
   type RequestHooks,
   type RetryOptions,
 } from "../core/http.js";
+import type { OnCaptcha } from "../core/captcha.js";
 import { resolveDeviceId } from "../core/device.js";
 import { resolveTimezone } from "../core/timezone.js";
 import {
@@ -38,6 +39,7 @@ import type {
   ForgotPasswordResponse,
   MembershipResponse,
   MembershipRole,
+  MyApp,
   MySubscription,
   PublicForm,
   RegisterResponse,
@@ -61,6 +63,9 @@ export interface GatewardAuthOptions extends SessionOptions {
   hooks?: RequestHooks;
   /** Automatic retry (idempotency-aware). `true` for defaults. */
   retry?: RetryOptions | boolean;
+  /** Draws the challenge when the app asks for one, e.g. `turnstile("#captcha")`.
+   *  Without it those calls throw `CaptchaRequiredError`. */
+  onCaptcha?: OnCaptcha;
   /** Custom fetch (defaults to global `fetch`). */
   fetch?: FetchLike;
   /** Refuse to register or log in unless the app runs in one of these
@@ -94,6 +99,7 @@ export class GatewardAuth extends AuthSession {
         ...(timezone ? { timezone } : {}),
         ...(opts.hooks ? { hooks: opts.hooks } : {}),
         ...(opts.retry !== undefined ? { retry: opts.retry } : {}),
+        ...(opts.onCaptcha ? { onCaptcha: opts.onCaptcha } : {}),
         ...(opts.fetch ? { fetch: opts.fetch } : {}),
       }),
       opts,
@@ -198,7 +204,7 @@ export class GatewardAuth extends AuthSession {
    *
    *  Logs in only when the app runs with `require_email_verification: false`
    *  — then the Core returns tokens, this persists them and emits `signed_in`.
-   *  Check `isAuthenticated` rather than assuming either way.
+   *  Look for `access_token` in the answer rather than assuming either way.
    *  If that app requires a second factor it throws {@link MfaRequiredError}
    *  with the account already created: continue from there, don't retry. */
   async register(
@@ -210,6 +216,9 @@ export class GatewardAuth extends AuthSession {
        *  `registration_mode` is `invite_only` or `waitlist`; with it the
        *  address counts as verified and the user is logged in at once. */
       inviteToken?: string;
+      /** What the widget returned, for an app that draws it with the form. Not
+       *  needed with `onCaptcha`. */
+      captchaToken?: string;
     } = {},
   ): Promise<RegisterResponse> {
     await this.guardEnvironment();
@@ -222,6 +231,7 @@ export class GatewardAuth extends AuthSession {
           password,
           ...(opts.metadata ? { metadata: opts.metadata } : {}),
           ...(opts.inviteToken ? { invite_token: opts.inviteToken } : {}),
+          ...(opts.captchaToken ? { captcha_token: opts.captchaToken } : {}),
         },
       },
     );
@@ -309,10 +319,18 @@ export class GatewardAuth extends AuthSession {
 
   /** Log in and persist the returned token pair. Throws
    *  {@link MfaRequiredError}, storing nothing, when a second factor is owed. */
-  async login(email: string, password: string): Promise<TokenSet> {
+  async login(
+    email: string,
+    password: string,
+    opts: { captchaToken?: string } = {},
+  ): Promise<TokenSet> {
     await this.guardEnvironment();
     const tokens = await this.http.request<TokenResponse>("POST", "/v1/auth/login", {
-      body: { email, password },
+      body: {
+        email,
+        password,
+        ...(opts.captchaToken ? { captcha_token: opts.captchaToken } : {}),
+      },
     });
     return this.persist(tokens);
   }
@@ -368,6 +386,12 @@ export class GatewardAuth extends AuthSession {
     await this.forgetLocalSession();
   }
 
+  /** The apps this account is in, across the pool they share. Changing the
+   *  password or the second factor changes it in all of them. */
+  listMyApps(): Promise<MyApp[]> {
+    return this.authedRequest<MyApp[]>("GET", "/v1/auth/me/apps");
+  }
+
   /** List the caller's own active sessions. */
   listSessions(): Promise<SessionSummary[]> {
     return this.authedRequest<SessionSummary[]>("GET", "/v1/sessions");
@@ -395,11 +419,19 @@ export class GatewardAuth extends AuthSession {
 
   /** Start password recovery — the Core emails a reset token (always 202,
    *  regardless of whether the email exists, to avoid enumeration). */
-  forgotPassword(email: string): Promise<ForgotPasswordResponse> {
+  forgotPassword(
+    email: string,
+    opts: { captchaToken?: string } = {},
+  ): Promise<ForgotPasswordResponse> {
     return this.http.request<ForgotPasswordResponse>(
       "POST",
       "/v1/auth/forgot-password",
-      { body: { email } },
+      {
+        body: {
+          email,
+          ...(opts.captchaToken ? { captcha_token: opts.captchaToken } : {}),
+        },
+      },
     );
   }
 

@@ -19,6 +19,9 @@ export interface JoinWaitlistOptions {
   locale?: string;
   /** Where the address was collected; kept as the consent record. */
   consentSource?: string;
+  /** What the widget returned, for an app that draws it with the form. Not
+   *  needed with `onCaptcha`. */
+  captchaToken?: string;
 }
 
 /** Always resolves the same way whether or not the address was already
@@ -35,6 +38,7 @@ export async function joinWaitlist(
       ...(opts.metadata ? { metadata: opts.metadata } : {}),
       ...(opts.locale ? { locale: opts.locale } : {}),
       ...(opts.consentSource ? { consent_source: opts.consentSource } : {}),
+      ...(opts.captchaToken ? { captcha_token: opts.captchaToken } : {}),
     },
   });
 }

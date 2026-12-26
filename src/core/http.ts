@@ -1,4 +1,5 @@
-import { GatewardError, MfaRequiredError } from "./errors.js";
+import type { OnCaptcha } from "./captcha.js";
+import { CaptchaRequiredError, GatewardError, MfaRequiredError } from "./errors.js";
 import type { FetchLike, SignInRefused } from "./types.js";
 
 /** Observability callbacks fired around each request. All optional; a throw
@@ -54,6 +55,8 @@ export interface HttpClientOptions {
   hooks?: RequestHooks;
   /** Automatic retry. `false`/omitted = no retries; `true` = defaults. */
   retry?: RetryOptions | boolean;
+  /** Asked once when the app wants a challenge; the request then goes again. */
+  onCaptcha?: OnCaptcha;
   /** Custom fetch (tests, non-global-fetch runtimes). Defaults to `fetch`. */
   fetch?: FetchLike;
 }
@@ -82,6 +85,7 @@ export class HttpClient {
   private readonly timezone: string | undefined;
   private readonly hooks: RequestHooks | undefined;
   private readonly retry: ResolvedRetry;
+  private readonly onCaptcha: OnCaptcha | undefined;
   private readonly fetchImpl: FetchLike;
 
   constructor(opts: HttpClientOptions) {
@@ -91,6 +95,7 @@ export class HttpClient {
     this.timezone = opts.timezone;
     this.hooks = opts.hooks;
     this.retry = resolveRetry(opts.retry);
+    this.onCaptcha = opts.onCaptcha;
     this.fetchImpl = opts.fetch ?? globalThis.fetch;
     if (!this.fetchImpl) {
       throw new Error(
@@ -113,6 +118,21 @@ export class HttpClient {
     method: string,
     path: string,
     opts: RequestOptions = {},
+  ): Promise<{ data: T; totalCount: number | undefined }> {
+    try {
+      return await this.send<T>(method, path, opts);
+    } catch (error) {
+      if (!this.onCaptcha || !(error instanceof CaptchaRequiredError)) throw error;
+      const captcha_token = await this.onCaptcha(error.captcha);
+      const body = { ...(opts.body as object), captcha_token };
+      return this.send<T>(method, path, { ...opts, body });
+    }
+  }
+
+  private async send<T>(
+    method: string,
+    path: string,
+    opts: RequestOptions,
   ): Promise<{ data: T; totalCount: number | undefined }> {
     if (DOT_SEGMENT.test(path)) {
       throw new Error(`refusing ${method} ${path}: "." and ".." are not valid ids`);
@@ -299,9 +319,12 @@ function totalCountOf(res: Response): number | undefined {
 }
 
 function responseError(status: number, body: unknown): GatewardError {
-  const { error, mfa_token, enrolled } = (body ?? {}) as Partial<SignInRefused>;
+  const { error, mfa_token, enrolled, captcha } = (body ?? {}) as Partial<SignInRefused>;
   if (status === 403 && error === "mfa_required" && mfa_token) {
     return new MfaRequiredError(mfa_token, enrolled === true);
+  }
+  if (status === 403 && error === "captcha_required" && captcha) {
+    return new CaptchaRequiredError(captcha);
   }
   return new GatewardError(errorMessage(status, body), status, body);
 }

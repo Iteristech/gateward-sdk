@@ -1,6 +1,6 @@
 {
   "name": "@gateward/sdk",
-  "version": "0.3.1",
+  "version": "0.5.0",
   "description": "Client/integrator SDK for Gateward — end-user auth (browser) + backend token verification & events. Admin/control-plane lives in the dashboard.",
   "type": "module",
   "license": "MIT",
@@ -81,6 +81,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:live": "vitest run --config vitest.live.config.ts",
     "gen:types": "openapi-typescript ./openapi.json -o ./src/generated/api.ts",
     "gen:contract": "cargo run --manifest-path ../gateward-core/Cargo.toml --bin dump_openapi > ./openapi.json && pnpm gen:types",
     "prepublishOnly": "pnpm typecheck && pnpm test && pnpm build"
@@ -120,6 +121,9 @@
   "pnpm": {
     "onlyBuiltDependencies": [
       "esbuild"
-    ]
+    ],
+    "overrides": {
+      "tsup>esbuild": "^0.28.1"
+    }
   }
 }
