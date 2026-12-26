@@ -279,13 +279,14 @@ export class GatewardAuth extends AuthSession {
   }
 
   /** The app's lists and the signed-in user's state on each
-   *  (`subscribed`, `pending`, `unsubscribed` or `none`). */
+   *  (`subscribed`, `pending`, `unsubscribed` or `none`). Always `none` until
+   *  their email is verified. */
   listSubscriptions(): Promise<MySubscription[]> {
     return this.authedRequest<MySubscription[]>("GET", "/v1/auth/me/subscriptions");
   }
 
-  /** Subscribe or unsubscribe the signed-in user. A verified account needs no
-   *  confirmation email. */
+  /** Subscribe or unsubscribe the signed-in user, whose email must be verified.
+   *  No confirmation email is sent. */
   async setSubscription(list: string, subscribed: boolean): Promise<void> {
     await this.authedRequest<unknown>("PUT", route`/v1/auth/me/subscriptions/${list}`, {
       body: { subscribed },

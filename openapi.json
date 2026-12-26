@@ -6,7 +6,7 @@
     "license": {
       "name": "Proprietary"
     },
-    "version": "0.11.0"
+    "version": "0.13.0"
   },
   "paths": {
     "/.well-known/jwks.json": {
@@ -683,6 +683,42 @@
                   "items": {
                     "$ref": "#/components/schemas/ActivityHour"
                   }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not platform admin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/admin/launch-checks": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "What is missing before real people use this Gateward. It cannot see backups, nor\nwhether anyone has restored one.",
+        "operationId": "list_launch_checks",
+        "responses": {
+          "200": {
+            "description": "What is missing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LaunchChecksResponse"
                 }
               }
             }
@@ -3614,6 +3650,16 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Mailed ones only: 3 an hour per address, 5000 a day per app",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -3740,6 +3786,16 @@
           },
           "404": {
             "description": "No pending invitation with that ID in this app",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "3 an hour per address, 5000 a day per app",
             "content": {
               "application/json": {
                 "schema": {
@@ -7052,7 +7108,7 @@
         "operationId": "get_my_subscriptions",
         "responses": {
           "200": {
-            "description": "The app's active lists and the caller's state on each",
+            "description": "The app's active lists and the caller's state on each; always `none` until their email is verified",
             "content": {
               "application/json": {
                 "schema": {
@@ -7116,6 +7172,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SubscriptionStatusResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The caller's email is not verified, or cannot receive lists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             }
@@ -10433,6 +10499,22 @@
       "BroadcastRequest": {
         "type": "object",
         "properties": {
+          "after": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "The `next` of the previous slice."
+          },
+          "limit": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Sends to this many people at most, 1 to 5000. Without it, a list with more\nthan 5000 answers 400 instead of reaching only some of them."
+          },
           "locale": {
             "type": [
               "string",
@@ -10474,6 +10556,14 @@
           "queued"
         ],
         "properties": {
+          "next": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Pass it as `after` to reach the rest. `null` when nobody is left."
+          },
           "queued": {
             "type": "integer",
             "format": "int64",
@@ -11878,7 +11968,8 @@
                 "type": "null"
               },
               {
-                "$ref": "#/components/schemas/AccountStatus"
+                "$ref": "#/components/schemas/AccountStatus",
+                "description": "`active`, `unverified`, `blocked` or `banned`. An API key of an app that\nshares its identity pool can only use the first two: the others would shut\nthe address out of its neighbours. Default: `active`, or `unverified` when\nthe address is not verified and the app asks for it."
               }
             ]
           },
@@ -11890,7 +11981,7 @@
               "boolean",
               "null"
             ],
-            "description": "Imported users come from a system where they already existed, so both\ndefault to \"already good\": active and verified. An API key of an app that\nshares its identity pool cannot vouch for an address: there it defaults to\n`false`, and `true` fails the row."
+            "description": "Imported users come from a system where they already existed, so it\ndefaults to `true`. An API key of an app that shares its identity pool\ncannot vouch for an address: there it defaults to `false`, and `true`\nfails the row."
           },
           "metadata": {
             "description": "Written to the membership's `local_metadata` (name, tier, legacy id)."
@@ -12152,6 +12243,102 @@
             "items": {
               "$ref": "#/components/schemas/Jwk"
             }
+          }
+        }
+      },
+      "LaunchCheck": {
+        "type": "string",
+        "description": "LAUNCH-001: something to fix before real people sign up.",
+        "enum": [
+          "secrets_key_missing",
+          "issuer_not_https",
+          "proxy_not_trusted",
+          "admins_without_second_factor",
+          "platform_email_missing",
+          "single_admin",
+          "dashboard_url_missing",
+          "leaked_passwords_allowed",
+          "app_email_missing",
+          "app_email_failing",
+          "insecure_address",
+          "email_not_verified",
+          "weak_passwords",
+          "signup_without_captcha"
+        ]
+      },
+      "LaunchCheckApp": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "ecosystem_id"
+        ],
+        "properties": {
+          "ecosystem_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "LaunchChecksResponse": {
+        "type": "object",
+        "required": [
+          "findings",
+          "apps_checked"
+        ],
+        "properties": {
+          "apps_checked": {
+            "type": "integer",
+            "description": "Active apps with `environment: production`. The others are not checked.",
+            "minimum": 0
+          },
+          "findings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LaunchFinding"
+            },
+            "description": "Only what is missing, the platform first."
+          }
+        }
+      },
+      "LaunchFinding": {
+        "type": "object",
+        "required": [
+          "check",
+          "required"
+        ],
+        "properties": {
+          "app": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/LaunchCheckApp",
+                "description": "Missing when it is about the platform."
+              }
+            ]
+          },
+          "check": {
+            "$ref": "#/components/schemas/LaunchCheck"
+          },
+          "count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "required": {
+            "type": "boolean",
+            "description": "`false`: a recommendation."
           }
         }
       },
@@ -12684,7 +12871,7 @@
           },
           "source": {
             "type": "string",
-            "description": "`auth` (sent inline by the Core), `api` or `broadcast`."
+            "description": "`auth` (sent inline by the Core), `api` (one message) or `broadcast` (to a list)."
           },
           "status": {
             "type": "string",

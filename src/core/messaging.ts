@@ -290,9 +290,23 @@ export interface BroadcastInput {
   text?: string;
 }
 
+export interface BroadcastSliceInput extends BroadcastInput {
+  /** People this slice reaches at most, 1 to 5000. */
+  limit: number;
+  /** The `next` of the previous slice. */
+  after?: string;
+}
+
+export interface BroadcastSlice {
+  queued: number;
+  /** Pass it as `after` to reach the rest; `null` when nobody is left. */
+  next: string | null;
+}
+
 /** One message per active, unsuppressed subscriber (up to 5000 per call and
  *  20 000 per day). Every message carries the recipient's unsubscribe link.
- *  Returns how many were queued. */
+ *  Returns how many were queued. A list with more than 5000 is refused: use
+ *  `broadcastSlice`. */
 export async function broadcast(
   http: HttpClient,
   auth: RequestOptions,
@@ -300,21 +314,41 @@ export async function broadcast(
   slug: string,
   input: BroadcastInput,
 ): Promise<number> {
-  const res = await http.request<{ queued: number }>(
-    "POST",
-    route`/v1/apps/${appId}/lists/${slug}/broadcasts`,
-    {
-      ...auth,
-      body: {
-        ...(input.template ? { template: input.template } : {}),
-        ...(input.locale ? { locale: input.locale } : {}),
-        ...(input.variables ? { variables: input.variables } : {}),
-        ...(input.subject !== undefined ? { subject: input.subject } : {}),
-        ...(input.text !== undefined ? { text: input.text } : {}),
-      },
+  return (await postBroadcast(http, auth, appId, slug, input)).queued;
+}
+
+/** Part of a list, for those `broadcast` refuses. Needs Core 0.13.0: an older
+ *  one ignores `limit`. */
+export async function broadcastSlice(
+  http: HttpClient,
+  auth: RequestOptions,
+  appId: string,
+  slug: string,
+  input: BroadcastSliceInput,
+): Promise<BroadcastSlice> {
+  const { queued, next } = await postBroadcast(http, auth, appId, slug, input);
+  return { queued, next: next ?? null };
+}
+
+function postBroadcast(
+  http: HttpClient,
+  auth: RequestOptions,
+  appId: string,
+  slug: string,
+  input: BroadcastInput & Partial<BroadcastSliceInput>,
+): Promise<{ queued: number; next?: string | null }> {
+  return http.request("POST", route`/v1/apps/${appId}/lists/${slug}/broadcasts`, {
+    ...auth,
+    body: {
+      ...(input.template ? { template: input.template } : {}),
+      ...(input.locale ? { locale: input.locale } : {}),
+      ...(input.variables ? { variables: input.variables } : {}),
+      ...(input.subject !== undefined ? { subject: input.subject } : {}),
+      ...(input.text !== undefined ? { text: input.text } : {}),
+      ...(input.limit !== undefined ? { limit: input.limit } : {}),
+      ...(input.after !== undefined ? { after: input.after } : {}),
     },
-  );
-  return res.queued;
+  });
 }
 
 export function checkSuppression(
