@@ -6,7 +6,7 @@
     "license": {
       "name": "Proprietary"
     },
-    "version": "0.14.0"
+    "version": "0.15.0"
   },
   "paths": {
     "/.well-known/jwks.json": {
@@ -112,6 +112,77 @@
         },
         "security": [
           {}
+        ]
+      }
+    },
+    "/mcp": {
+      "post": {
+        "tags": [
+          "mcp"
+        ],
+        "operationId": "mcp",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/McpCall"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The JSON-RPC answer"
+          },
+          "202": {
+            "description": "A notification"
+          },
+          "400": {
+            "description": "A protocol version or a header that is not right",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No `accounts:moderate`, or called from a web page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown method",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
         ]
       }
     },
@@ -1576,6 +1647,7 @@
           {
             "name": "limit",
             "in": "query",
+            "description": "200 at most, and 20 for an API key.",
             "required": false,
             "schema": {
               "type": [
@@ -1613,7 +1685,17 @@
             }
           },
           "403": {
-            "description": "Not platform admin",
+            "description": "Not platform admin nor `accounts:moderate`, or another pool than the key's",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "An API key asked 120 times in a minute",
             "content": {
               "application/json": {
                 "schema": {
@@ -1728,7 +1810,7 @@
             }
           },
           "403": {
-            "description": "Not platform admin",
+            "description": "Not platform admin nor `accounts:moderate`",
             "content": {
               "application/json": {
                 "schema": {
@@ -1758,7 +1840,7 @@
         "tags": [
           "admin"
         ],
-        "summary": "OPS-001 / AUDIT-STATUS-001: block, ban, or reactivate a user. `blocked`\n(temporary) and `banned` (permanent) require a `reason` (§13.4) and\nproactively revoke all active sessions — the access token TTL is 15 min,\nso this is the difference between \"eventual\" and \"immediate\" enforcement\n(CORE-006). Does NOT touch `locked_until` (the lockout system's field).",
+        "summary": "Blocks, bans or reactivates an account in every app of its pool. Its sessions end at once and an\naccess token already out lasts 15 minutes at most. `locked_until`, of the lockout, is not touched.",
         "operationId": "update_user_status",
         "parameters": [
           {
@@ -1797,7 +1879,7 @@
             }
           },
           "403": {
-            "description": "Not platform admin",
+            "description": "Not platform admin nor `accounts:moderate`, or something only the first may do",
             "content": {
               "application/json": {
                 "schema": {
@@ -1808,6 +1890,26 @@
           },
           "404": {
             "description": "User not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Your own account, a deleted one, or one that is not blocked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "An API key changed 30 accounts in an hour",
             "content": {
               "application/json": {
                 "schema": {
@@ -2193,6 +2295,67 @@
           },
           "404": {
             "description": "No such user",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/admin/users/{id}/status-history": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Every time an admin blocked, banned or reactivated the account. Kept as long as the account.",
+        "operationId": "user_status_history",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "User ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The last 200, newest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StatusChange"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not platform admin nor `accounts:moderate`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "User not found",
             "content": {
               "application/json": {
                 "schema": {
@@ -11571,6 +11734,13 @@
             "format": "uuid",
             "description": "API key id on `api_key_issued` / `api_key_revoked`."
           },
+          "cause": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`suspicious`, `compromised`, `abuse` or `other`, on `admin_user_blocked` / `admin_user_banned`."
+          },
           "email": {
             "type": [
               "string",
@@ -11600,7 +11770,7 @@
               "string",
               "null"
             ],
-            "description": "Blocking/banning reason (`admin_user_blocked` / `admin_user_banned`)."
+            "description": "Why the account was blocked, banned or let back in (`admin_user_*`)."
           },
           "scopes": {
             "type": [
@@ -13268,7 +13438,8 @@
               "integer",
               "null"
             ],
-            "format": "int64"
+            "format": "int64",
+            "description": "200 at most, and 20 for an API key."
           },
           "offset": {
             "type": [
@@ -13342,6 +13513,22 @@
           "password": {
             "type": "string"
           }
+        }
+      },
+      "McpCall": {
+        "type": "object",
+        "description": "A JSON-RPC 2.0 request.",
+        "required": [
+          "method"
+        ],
+        "properties": {
+          "id": {
+            "description": "Missing in a notification, which gets no answer."
+          },
+          "method": {
+            "type": "string"
+          },
+          "params": {}
         }
       },
       "MeResponse": {
@@ -14925,6 +15112,72 @@
           }
         }
       },
+      "StatusCause": {
+        "type": "string",
+        "enum": [
+          "suspicious",
+          "compromised",
+          "abuse",
+          "other"
+        ]
+      },
+      "StatusChange": {
+        "type": "object",
+        "required": [
+          "id",
+          "status",
+          "by_platform_admin",
+          "created_at"
+        ],
+        "properties": {
+          "by_platform_admin": {
+            "type": "boolean"
+          },
+          "cause": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/StatusCause",
+                "description": "Missing when the account was let back in."
+              }
+            ]
+          },
+          "changed_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Missing for an API key when a platform admin did it."
+          },
+          "changed_by_email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/AccountStatus",
+            "description": "`blocked`, `banned` or `active`."
+          }
+        }
+      },
       "SubmissionResponse": {
         "type": "object",
         "required": [
@@ -15459,14 +15712,26 @@
         ],
         "properties": {
           "account_status": {
-            "$ref": "#/components/schemas/AccountStatus"
+            "$ref": "#/components/schemas/AccountStatus",
+            "description": "`blocked` (for now), `banned` (for good) or `active`."
+          },
+          "cause": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/StatusCause",
+                "description": "What kind of problem it is, when blocking or banning. `other` when missing."
+              }
+            ]
           },
           "reason": {
             "type": [
               "string",
               "null"
             ],
-            "description": "Required when blocking/banning (Plan V6 §13.4). Stored on the user and\nrecorded in the event; cleared when reactivating."
+            "description": "Required to block or ban, and kept in the history of the account. When reactivating, why it\nis fine again."
           }
         }
       },
@@ -15861,6 +16126,10 @@
     {
       "name": "api-keys",
       "description": "API key management for service accounts"
+    },
+    {
+      "name": "mcp",
+      "description": "The accounts of a pool, for an AI agent (accounts:moderate)"
     },
     {
       "name": "users",

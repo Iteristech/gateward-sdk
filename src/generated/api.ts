@@ -88,6 +88,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/mcp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["mcp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/alert-rules": {
         parameters: {
             query?: never;
@@ -466,11 +482,8 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * OPS-001 / AUDIT-STATUS-001: block, ban, or reactivate a user. `blocked`
-         *     (temporary) and `banned` (permanent) require a `reason` (§13.4) and
-         *     proactively revoke all active sessions — the access token TTL is 15 min,
-         *     so this is the difference between "eventual" and "immediate" enforcement
-         *     (CORE-006). Does NOT touch `locked_until` (the lockout system's field).
+         * Blocks, bans or reactivates an account in every app of its pool. Its sessions end at once and an
+         *     access token already out lasts 15 minutes at most. `locked_until`, of the lockout, is not touched.
          */
         patch: operations["update_user_status"];
         trace?: never;
@@ -545,6 +558,23 @@ export interface paths {
         post?: never;
         /** Signs someone out of every app of their pool. */
         delete: operations["admin_revoke_user_sessions"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/users/{id}/status-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every time an admin blocked, banned or reactivated the account. Kept as long as the account. */
+        get: operations["user_status_history"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -2516,13 +2546,15 @@ export interface components {
              * @description API key id on `api_key_issued` / `api_key_revoked`.
              */
             api_key_id?: string | null;
+            /** @description `suspicious`, `compromised`, `abuse` or `other`, on `admin_user_blocked` / `admin_user_banned`. */
+            cause?: string | null;
             /** @description Service-account email on `api_key_issued`. */
             email?: string | null;
             /** @description Top-level keys touched by a metadata patch (`*_metadata_updated`). */
             keys?: string[] | null;
             /** @description New `account_status` on admin status changes. */
             new_status?: string | null;
-            /** @description Blocking/banning reason (`admin_user_blocked` / `admin_user_banned`). */
+            /** @description Why the account was blocked, banned or let back in (`admin_user_*`). */
             reason?: string | null;
             /** @description Granted scopes on `api_key_issued`. */
             scopes?: string[] | null;
@@ -3052,7 +3084,10 @@ export interface components {
             ecosystem_id?: string | null;
             /** Format: uuid */
             identity_pool_id?: string | null;
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @description 200 at most, and 20 for an API key.
+             */
             limit?: number | null;
             /** Format: int64 */
             offset?: number | null;
@@ -3073,6 +3108,13 @@ export interface components {
         LoginRequest: {
             email: string;
             password: string;
+        };
+        /** @description A JSON-RPC 2.0 request. */
+        McpCall: {
+            /** @description Missing in a notification, which gets no answer. */
+            id?: unknown;
+            method: string;
+            params?: unknown;
         };
         MeResponse: {
             account_status: components["schemas"]["AccountStatus"];
@@ -3664,6 +3706,25 @@ export interface components {
             level: components["schemas"]["RiskLevel"];
             reasons: components["schemas"]["RiskReason"][];
         };
+        /** @enum {string} */
+        StatusCause: "suspicious" | "compromised" | "abuse" | "other";
+        StatusChange: {
+            by_platform_admin: boolean;
+            cause?: null | components["schemas"]["StatusCause"];
+            /**
+             * Format: uuid
+             * @description Missing for an API key when a platform admin did it.
+             */
+            changed_by?: string | null;
+            changed_by_email?: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: uuid */
+            id: string;
+            reason?: string | null;
+            /** @description `blocked`, `banned` or `active`. */
+            status: components["schemas"]["AccountStatus"];
+        };
         SubmissionResponse: {
             /** Format: date-time */
             created_at: string;
@@ -3813,10 +3874,12 @@ export interface components {
             status: string;
         };
         UpdateUserStatus: {
+            /** @description `blocked` (for now), `banned` (for good) or `active`. */
             account_status: components["schemas"]["AccountStatus"];
+            cause?: null | components["schemas"]["StatusCause"];
             /**
-             * @description Required when blocking/banning (Plan V6 §13.4). Stored on the user and
-             *     recorded in the event; cleared when reactivating.
+             * @description Required to block or ban, and kept in the history of the account. When reactivating, why it
+             *     is fine again.
              */
             reason?: string | null;
         };
@@ -4013,6 +4076,71 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Readiness"];
+                };
+            };
+        };
+    };
+    mcp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["McpCall"];
+            };
+        };
+        responses: {
+            /** @description The JSON-RPC answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A notification */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A protocol version or a header that is not right */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No `accounts:moderate`, or called from a web page */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unknown method */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };
@@ -4913,6 +5041,7 @@ export interface operations {
                 status?: null | components["schemas"]["AccountStatus"];
                 /** @description Case-insensitive substring match on email (`?q=term`). */
                 q?: string | null;
+                /** @description 200 at most, and 20 for an API key. */
                 limit?: number | null;
                 offset?: number | null;
             };
@@ -4931,8 +5060,17 @@ export interface operations {
                     "application/json": components["schemas"]["UserSummary"][];
                 };
             };
-            /** @description Not platform admin */
+            /** @description Not platform admin nor `accounts:moderate`, or another pool than the key's */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description An API key asked 120 times in a minute */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5014,7 +5152,7 @@ export interface operations {
                     "application/json": components["schemas"]["UserSummary"];
                 };
             };
-            /** @description Not platform admin */
+            /** @description Not platform admin nor `accounts:moderate` */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -5066,7 +5204,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Not platform admin */
+            /** @description Not platform admin nor `accounts:moderate`, or something only the first may do */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -5077,6 +5215,24 @@ export interface operations {
             };
             /** @description User not found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Your own account, a deleted one, or one that is not blocked */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description An API key changed 30 accounts in an hour */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5338,6 +5494,47 @@ export interface operations {
                 };
             };
             /** @description No such user */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    user_status_history: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description User ID */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The last 200, newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatusChange"][];
+                };
+            };
+            /** @description Not platform admin nor `accounts:moderate` */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description User not found */
             404: {
                 headers: {
                     [name: string]: unknown;
