@@ -80,6 +80,7 @@ import type {
   SuppressionStatus,
   WaitlistEntry,
   WaitlistStats,
+  AppMetrics,
   EventRecord,
   FetchLike,
   GatewardClaims,
@@ -118,6 +119,13 @@ export interface ListEventsQuery {
   userId?: string;
   limit?: number;
   offset?: number;
+}
+
+export interface MetricsQuery {
+  /** Today included. 1 to 30, 7 when missing. */
+  days?: number;
+  /** Where a day starts, like `America/Mexico_City`. UTC when missing. */
+  timezone?: string;
 }
 
 /** Server-to-server client authenticated by an API key. Emits events
@@ -167,6 +175,15 @@ export class GatewardServer {
         limit: query.limit,
         offset: query.offset,
       },
+    });
+  }
+
+  /** Sign-ins, sign-ups and refusals of an app for each day (requires
+   *  `events:read_app`). */
+  getMetrics(appId: string, query: MetricsQuery = {}): Promise<AppMetrics> {
+    return this.http.request<AppMetrics>("GET", route`/v1/apps/${appId}/metrics`, {
+      apiKey: this.apiKey,
+      query: { days: query.days, timezone: query.timezone },
     });
   }
 

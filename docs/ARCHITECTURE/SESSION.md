@@ -188,6 +188,10 @@ emite `session_expired`: el usuario pidió salir.
 - **`confirmMfa` con sesión renueva el token**, porque `amr` solo cambia al refrescar. Si esa renovación
   falla se ignora: los códigos de recuperación no se vuelven a mostrar y perderlos es peor.
 
+`EmailCodeRequiredError` y `confirmLogin` siguen las mismas reglas: el error lo crea `HttpClient`, `confirmToken` no es enumerable y los
+tokens pasan por `persist()`. Son un reto aparte, y no otro valor del primero, porque uno puede venir después del otro: quien confirma el
+correo en una app que exige segundo factor recibe `MfaRequiredError` de `confirmLogin`. En React nunca están los dos a la vez.
+
 En React, el reto se quita cuando ya se sabe quién entró, no al recibir los tokens: entre los dos momentos
 la app mostraría otra vez la contraseña. `recoveryCodes` vive en el provider porque al confirmar ya hay
 sesión y la pantalla de login se desmonta. Sobrevive a `session_expired`, pero no a `signed_out`: quien

@@ -21,6 +21,7 @@ export {
 } from "./core/authed-fetch.js";
 export {
   CaptchaRequiredError,
+  EmailCodeRequiredError,
   GatewardError,
   MfaRequiredError,
 } from "./core/errors.js";
@@ -86,6 +87,7 @@ export type {
   ForgotPasswordResponse,
   ResendVerificationEmailResponse,
   RegistrationMode,
+  AppMetrics,
   MyApp,
   MySubscription,
   PublicForm,

@@ -85,6 +85,35 @@ export class MfaRequiredError extends GatewardError {
   }
 }
 
+/** The password was right, but the sign-in looks like someone else's, so a code
+ *  went to the owner's mailbox. No session was stored: finish with
+ *  `confirmLogin`. Only in apps that turned it on. */
+export class EmailCodeRequiredError extends GatewardError {
+  readonly #confirmToken: string;
+
+  constructor(confirmToken: string) {
+    super("Gateward 403: email_code_required", 403, { error: "email_code_required" });
+    this.name = "EmailCodeRequiredError";
+    this.#confirmToken = confirmToken;
+  }
+
+  override get [KINDS](): readonly string[] {
+    return ["GatewardError", "EmailCodeRequiredError"];
+  }
+
+  static override [Symbol.hasInstance](value: unknown): boolean {
+    return this === EmailCodeRequiredError
+      ? isKind("EmailCodeRequiredError", value)
+      : Function.prototype[Symbol.hasInstance].call(this, value);
+  }
+
+  /** Good for 10 minutes. Keep it in memory, never in a URL, like
+   *  {@link MfaRequiredError.mfaToken}. */
+  get confirmToken(): string {
+    return this.#confirmToken;
+  }
+}
+
 /** The app asks for a challenge here. With `onCaptcha` in the client's options
  *  this only surfaces when the new token is refused too. */
 export class CaptchaRequiredError extends GatewardError {
