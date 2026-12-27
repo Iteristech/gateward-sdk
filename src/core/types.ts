@@ -44,6 +44,7 @@ export type NotificationRecord = Schemas["NotificationResponse"];
 export type NotificationTemplate = Schemas["TemplateResponse"];
 export type MailingList = Schemas["ListResponse"];
 export type Subscriber = Schemas["SubscriberResponse"];
+export type AppMetrics = Schemas["MetricsResponse"];
 /** One app the signed-in person has an account in. `is_current` is this one. */
 export type MyApp = Schemas["MyApp"];
 export type MySubscription = Schemas["MySubscription"];

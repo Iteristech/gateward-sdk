@@ -8,13 +8,14 @@ import {
 } from "react";
 
 import { GatewardAuth, type GatewardAuthOptions } from "../auth/client.js";
-import { GatewardError, MfaRequiredError } from "../core/errors.js";
+import { EmailCodeRequiredError, GatewardError, MfaRequiredError } from "../core/errors.js";
 import type { AuthEvent } from "../core/events.js";
 import type { TokenSet } from "../core/storage.js";
 import type { GatewardUser } from "../core/types.js";
 import {
   GatewardContext,
   type AuthStatus,
+  type EmailCodeChallenge,
   type GatewardContextValue,
   type MfaChallenge,
 } from "./context.js";
@@ -48,6 +49,7 @@ export function GatewardProvider({
   const [error, setError] = useState<Error | null>(null);
   const [checkError, setCheckError] = useState<Error | null>(null);
   const [mfaChallenge, setMfaChallenge] = useState<MfaChallenge | null>(null);
+  const [emailCodeChallenge, setEmailCodeChallenge] = useState<EmailCodeChallenge | null>(null);
   const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null);
   // Only the latest check may write state: an older answer can be about a
   // user who already left.
@@ -96,7 +98,10 @@ export function GatewardProvider({
         // Not before the user is known: the password form would flash.
         loadUser({ force: true })
           .catch(ignore)
-          .finally(() => setMfaChallenge(null));
+          .finally(() => {
+            setMfaChallenge(null);
+            setEmailCodeChallenge(null);
+          });
         return;
       }
       if (event === "signed_out") setRecoveryCodes(null);
@@ -116,7 +121,10 @@ export function GatewardProvider({
       return await op();
     } catch (err) {
       if (err instanceof MfaRequiredError) {
+        setEmailCodeChallenge(null);
         setMfaChallenge({ mfaToken: err.mfaToken, enrolled: err.enrolled });
+      } else if (err instanceof EmailCodeRequiredError) {
+        setEmailCodeChallenge({ confirmToken: err.confirmToken });
       } else {
         setError(toError(err));
       }
@@ -127,6 +135,7 @@ export function GatewardProvider({
   const signIn = useCallback(
     <T,>(op: () => Promise<T>): Promise<T> => {
       setMfaChallenge(null);
+      setEmailCodeChallenge(null);
       setRecoveryCodes(null);
       return run(op);
     },
@@ -182,8 +191,25 @@ export function GatewardProvider({
     [client, answerMfa],
   );
 
+  const confirmLogin = useCallback(
+    async (code: string): Promise<TokenSet> => {
+      if (!emailCodeChallenge) throw new Error("no sign-in is waiting for an emailed code");
+      const { confirmToken } = emailCodeChallenge;
+      try {
+        return await run(() => client.confirmLogin(confirmToken, code));
+      } catch (err) {
+        if (err instanceof GatewardError && err.isUnauthorized) {
+          setEmailCodeChallenge((now) => (now === emailCodeChallenge ? null : now));
+        }
+        throw err;
+      }
+    },
+    [client, emailCodeChallenge, run],
+  );
+
   const cancelMfa = useCallback(() => {
     setError(null);
+    setEmailCodeChallenge(null);
     setMfaChallenge(null);
   }, []);
 
@@ -222,6 +248,8 @@ export function GatewardProvider({
       verifyMfa,
       enrollMfa,
       confirmMfa,
+      emailCodeChallenge,
+      confirmLogin,
       cancelMfa,
       recoveryCodes,
       dismissRecoveryCodes,
@@ -241,6 +269,8 @@ export function GatewardProvider({
       verifyMfa,
       enrollMfa,
       confirmMfa,
+      emailCodeChallenge,
+      confirmLogin,
       cancelMfa,
       recoveryCodes,
       dismissRecoveryCodes,

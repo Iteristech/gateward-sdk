@@ -17,6 +17,12 @@ export interface MfaChallenge {
   enrolled: boolean;
 }
 
+/** A sign-in with the right password that looks like someone else's: it owes the
+ *  code that was mailed to the owner. */
+export interface EmailCodeChallenge {
+  confirmToken: string;
+}
+
 export interface GatewardContextValue {
   /** The underlying client — escape hatch for anything not wrapped here. */
   auth: GatewardAuth;
@@ -42,7 +48,12 @@ export interface GatewardContextValue {
   enrollMfa(): Promise<MfaEnrollment>;
   /** Turn the factor on and finish the sign-in. */
   confirmMfa(code: string): Promise<string[]>;
-  /** Back to the password form. */
+  /** Set when `login` rejects with `EmailCodeRequiredError`, which is not an
+   *  `error` either. The second factor can still come after it. */
+  emailCodeChallenge: EmailCodeChallenge | null;
+  /** Finish the sign-in with the code of the email. */
+  confirmLogin(code: string): Promise<TokenSet>;
+  /** Back to the password form, from either step. */
   cancelMfa(): void;
   /** What `confirmMfa` resolved to. Kept here because being signed in unmounts
    *  the screen that called it, and they are never shown again. */

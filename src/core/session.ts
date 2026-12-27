@@ -164,6 +164,19 @@ export abstract class AuthSession {
     return user;
   }
 
+  /** Finish a sign-in that threw {@link EmailCodeRequiredError}, with the six
+   *  digits of the email. 400 is a wrong code, the same `confirmToken` still
+   *  works; 401 means it expired, so go back to the password. It throws
+   *  {@link MfaRequiredError} when the app also requires a second factor. */
+  async confirmLogin(confirmToken: string, code: string): Promise<TokenSet> {
+    const tokens = await this.http.request<TokenResponse>(
+      "POST",
+      "/v1/auth/login/code",
+      { body: { confirm_token: confirmToken, code } },
+    );
+    return this.persist(tokens);
+  }
+
   /** Finish a sign-in that threw {@link MfaRequiredError}. `code`: six digits
    *  from the app, or a recovery code. 400 is a wrong code, the same `mfaToken`
    *  still works; 401 means it expired, so go back to the password. */

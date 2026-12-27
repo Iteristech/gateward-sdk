@@ -37,6 +37,16 @@ describe("GatewardServer", () => {
     expect(url.searchParams.has("user_id")).toBe(false);
   });
 
+  it("getMetrics asks for one app, with the key", async () => {
+    const { fetch, calls } = stubFetch([{ json: { days: [], active_users: 3 } }]);
+    const server = new GatewardServer({ baseUrl: BASE, apiKey: KEY, fetch });
+
+    expect((await server.getMetrics("app-1", { days: 30 })).active_users).toBe(3);
+
+    expect(calls[0]!.url).toBe(`${BASE}/v1/apps/app-1/metrics?days=30`);
+    expect(calls[0]!.headers["x-api-key"]).toBe(KEY);
+  });
+
   it("surfaces a 429 as a GatewardError", async () => {
     const { fetch } = stubFetch([
       { status: 429, json: { error: "too many requests" } },
