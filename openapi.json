@@ -6,7 +6,7 @@
     "license": {
       "name": "Proprietary"
     },
-    "version": "0.13.0"
+    "version": "0.14.0"
   },
   "paths": {
     "/.well-known/jwks.json": {
@@ -112,6 +112,321 @@
         },
         "security": [
           {}
+        ]
+      }
+    },
+    "/v1/admin/alert-rules": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "list_alert_rules",
+        "responses": {
+          "200": {
+            "description": "Every rule, urgent first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AlertRuleResponse"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not platform admin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/admin/alert-rules/{reason}": {
+      "patch": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "update_alert_rule",
+        "parameters": [
+          {
+            "name": "reason",
+            "in": "path",
+            "description": "Which rule, by the `reason` of its alerts",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateAlertRuleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "In force from the next look, 5 minutes away at most",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertRuleResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Threshold out of range",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not platform admin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such rule",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/admin/alert-webhooks": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "list_alert_webhooks",
+        "responses": {
+          "200": {
+            "description": "Oldest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AlertWebhookResponse"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not platform admin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "create_alert_webhook",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateAlertWebhookRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "It gets every alert from now on. `secret` is shown only here",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedAlertWebhookResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid URL, or no encryption key configured",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not platform admin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "There are already 5",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/admin/alert-webhooks/{id}": {
+      "delete": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "delete_alert_webhook",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Alert webhook ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Removed"
+          },
+          "403": {
+            "description": "Not platform admin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such alert webhook",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/admin/alert-webhooks/{id}/test": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "test_alert_webhook",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Alert webhook ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Queued. The list says in a few seconds whether it arrived"
+          },
+          "403": {
+            "description": "Not platform admin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such alert webhook",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
         ]
       }
     },
@@ -719,6 +1034,102 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/LaunchChecksResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not platform admin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/admin/metrics": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "get_metrics",
+        "parameters": [
+          {
+            "name": "ecosystem_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "app_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "days",
+            "in": "query",
+            "description": "How many days, today included. 1 to 30, 7 when missing.",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "timezone",
+            "in": "query",
+            "description": "Where a day starts, such as `America/Mexico_City`. UTC when missing.",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The apps in view. Sign-ins to the panel are not counted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MetricsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Unknown timezone",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             }
@@ -4623,6 +5034,91 @@
         ]
       }
     },
+    "/v1/apps/{app_id}/metrics": {
+      "get": {
+        "tags": [
+          "management"
+        ],
+        "operationId": "get_app_metrics",
+        "parameters": [
+          {
+            "name": "app_id",
+            "in": "path",
+            "description": "App ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "days",
+            "in": "query",
+            "description": "How many days, today included. 1 to 30, 7 when missing.",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "timezone",
+            "in": "query",
+            "description": "Where a day starts, such as `America/Mexico_City`. UTC when missing.",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Only this app",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MetricsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Unknown timezone",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not platform admin, and no events:read_app on this app",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          }
+        ]
+      }
+    },
     "/v1/apps/{app_id}/notification-templates": {
       "get": {
         "tags": [
@@ -6509,7 +7005,7 @@
             }
           },
           "400": {
-            "description": "Invalid policy, empty name, or a captcha test key in an app that becomes `production`",
+            "description": "Invalid policy, empty name, a captcha test key in an app that becomes `production`, or `confirm_risky_sign_in` without a way to send emails",
             "content": {
               "application/json": {
                 "schema": {
@@ -6899,6 +7395,80 @@
           },
           "429": {
             "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {}
+        ]
+      }
+    },
+    "/v1/auth/login/code": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "RISK-002: ends a sign-in that looked like someone else's. To get another code, sign in again.",
+        "operationId": "login_code",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginCodeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Wrong code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unknown, used or expired confirm_token: sign in again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The app also requires a second factor, and there is none yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefused"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many wrong codes",
             "content": {
               "application/json": {
                 "schema": {
@@ -10088,6 +10658,17 @@
             ],
             "format": "date-time"
           },
+          "risk": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SignInRisk",
+                "description": "How it looked when it was opened. Missing in sessions from before 0.14."
+              }
+            ]
+          },
           "status": {
             "type": "string"
           },
@@ -10141,7 +10722,7 @@
           "count": {
             "type": "integer",
             "format": "int64",
-            "description": "Accounts tried, sessions stolen, lockouts or countries, depending on the reason."
+            "description": "Accounts, sessions, lockouts or tries, depending on the reason."
           },
           "created_at": {
             "type": "string",
@@ -10172,7 +10753,7 @@
           },
           "reason": {
             "type": "string",
-            "description": "`many_accounts_from_one_network`, `stolen_session`, `admin_under_attack`,\n`account_under_attack` or `two_countries_at_once`."
+            "description": "One of `GET /v1/admin/alert-rules`, or `two_countries_at_once` if it opened before 0.14."
           },
           "severity": {
             "type": "string",
@@ -10194,6 +10775,99 @@
               "null"
             ],
             "format": "uuid"
+          }
+        }
+      },
+      "AlertRuleResponse": {
+        "type": "object",
+        "required": [
+          "reason",
+          "severity",
+          "enabled",
+          "threshold",
+          "default_threshold",
+          "hours"
+        ],
+        "properties": {
+          "default_threshold": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "hours": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "reason": {
+            "type": "string",
+            "description": "The `reason` of the alerts it opens."
+          },
+          "severity": {
+            "type": "string",
+            "description": "`high` or `medium`. It cannot be changed."
+          },
+          "threshold": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many it takes, counting back `hours`."
+          },
+          "updated_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "`null` when nobody has changed it."
+          }
+        }
+      },
+      "AlertWebhookResponse": {
+        "type": "object",
+        "required": [
+          "id",
+          "host",
+          "created_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "host": {
+            "type": "string",
+            "description": "Without what follows the host: in Slack and Discord that part is a password."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "last_error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "last_error_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "last_success_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
           }
         }
       },
@@ -10387,6 +11061,7 @@
           "registration_mode",
           "waitlist_confirm_email",
           "mfa_policy",
+          "confirm_risky_sign_in",
           "email_locale"
         ],
         "properties": {
@@ -10395,6 +11070,9 @@
             "items": {
               "type": "string"
             }
+          },
+          "confirm_risky_sign_in": {
+            "type": "boolean"
           },
           "ecosystem_id": {
             "type": "string",
@@ -10923,6 +11601,24 @@
           }
         }
       },
+      "CreateAlertWebhookRequest": {
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "properties": {
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "url": {
+            "type": "string",
+            "description": "`https`. The address of an incoming webhook of Slack or Discord works as it is."
+          }
+        }
+      },
       "CreateApiKeyRequest": {
         "type": "object",
         "required": [
@@ -11230,6 +11926,25 @@
             "type": "string"
           }
         }
+      },
+      "CreatedAlertWebhookResponse": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/AlertWebhookResponse"
+          },
+          {
+            "type": "object",
+            "required": [
+              "secret"
+            ],
+            "properties": {
+              "secret": {
+                "type": "string",
+                "description": "Signs each delivery as in the webhooks of an app. Shown only here."
+              }
+            }
+          }
+        ]
       },
       "CreatedInvitationResponse": {
         "allOf": [
@@ -12577,6 +13292,23 @@
           }
         }
       },
+      "LoginCodeRequest": {
+        "type": "object",
+        "required": [
+          "confirm_token",
+          "code"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "The six digits that were mailed."
+          },
+          "confirm_token": {
+            "type": "string",
+            "description": "From the `email_code_required` response."
+          }
+        }
+      },
       "LoginRequest": {
         "type": "object",
         "required": [
@@ -12701,6 +13433,180 @@
           "member",
           "app_admin"
         ]
+      },
+      "MetricsCountry": {
+        "type": "object",
+        "required": [
+          "sign_ins"
+        ],
+        "properties": {
+          "country_code": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "ISO 3166. `null` when the address did not say."
+          },
+          "sign_ins": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "MetricsDay": {
+        "type": "object",
+        "required": [
+          "day",
+          "active_users",
+          "sign_ins",
+          "sign_ups",
+          "wrong_password",
+          "unknown_email",
+          "unverified",
+          "blocked_account",
+          "lockouts",
+          "second_factor_asked",
+          "second_factor_failed",
+          "email_code_asked",
+          "medium_risk",
+          "high_risk"
+        ],
+        "properties": {
+          "active_users": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "blocked_account": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Tries on an account that was blocked by an admin."
+          },
+          "day": {
+            "type": "string",
+            "format": "date"
+          },
+          "email_code_asked": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Sign-ins that got a code by email because they looked like someone else's."
+          },
+          "high_risk": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "lockouts": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Accounts locked by too many wrong passwords."
+          },
+          "medium_risk": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Sign-ins that got in with that risk. See `risk` in the sessions."
+          },
+          "second_factor_asked": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Sign-ins that got to the second factor, and the wrong codes."
+          },
+          "second_factor_failed": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "sign_ins": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "sign_ups": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "unknown_email": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Tries with an address that has no account. 60 per network and hour at most."
+          },
+          "unverified": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The right password, with the email still to verify."
+          },
+          "wrong_password": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "MetricsNetwork": {
+        "type": "object",
+        "required": [
+          "network",
+          "accounts",
+          "refused"
+        ],
+        "properties": {
+          "accounts": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "network": {
+            "type": "string",
+            "description": "The address, or the /64 of an IPv6 one."
+          },
+          "refused": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "MetricsResponse": {
+        "type": "object",
+        "required": [
+          "days",
+          "active_users",
+          "people",
+          "people_with_second_factor",
+          "countries",
+          "networks"
+        ],
+        "properties": {
+          "active_users": {
+            "type": "integer",
+            "format": "int64",
+            "description": "People with a session used in the window. Not the sum of the days."
+          },
+          "countries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MetricsCountry"
+            },
+            "description": "Where people signed in from, 10 at most."
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MetricsDay"
+            },
+            "description": "Every day of the window, oldest first, with zeros."
+          },
+          "networks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MetricsNetwork"
+            },
+            "description": "The networks with the most accounts refused, 10 at most."
+          },
+          "people": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Members of the apps in view."
+          },
+          "people_with_second_factor": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Of them, with a second factor on."
+          }
+        }
       },
       "MfaPolicy": {
         "type": "string",
@@ -13366,7 +14272,7 @@
         "properties": {
           "body_text": {
             "type": "string",
-            "description": "Plain text. For `verification`, `password_reset`, `email_change` and\n`invitation` it must contain `{{token}}`, or the email would carry no code.\n`{{app}}` is the name of the app."
+            "description": "Plain text. For `verification`, `password_reset`, `email_change`, `invitation` and\n`sign_in_code` it must contain `{{token}}`, or the email would carry no code.\n`{{app}}` is the name of the app."
           },
           "subject": {
             "type": "string",
@@ -13680,6 +14586,24 @@
           }
         }
       },
+      "RiskLevel": {
+        "type": "string",
+        "enum": [
+          "low",
+          "medium",
+          "high"
+        ]
+      },
+      "RiskReason": {
+        "type": "string",
+        "enum": [
+          "new_device",
+          "new_network",
+          "new_country",
+          "impossible_travel",
+          "suspicious_network"
+        ]
+      },
       "ScopesResponse": {
         "type": "object",
         "required": [
@@ -13921,7 +14845,7 @@
       },
       "SignInRefused": {
         "type": "object",
-        "description": "The 403 of a sign-in. `error` is `mfa_required` when the password was right and a\nsecond factor is owed, and only then are the next two present. It is\n`captcha_required` when the app asks for a challenge first.",
+        "description": "The 403 of a sign-in. `error` is `mfa_required` when the password was right and a\nsecond factor is owed, and only then are the next two present. It is\n`captcha_required` when the app asks for a challenge first, and `email_code_required` when\nthe sign-in looks like someone else's and a code was mailed to the owner.",
         "required": [
           "error"
         ],
@@ -13935,6 +14859,13 @@
                 "$ref": "#/components/schemas/CaptchaChallenge"
               }
             ]
+          },
+          "confirm_token": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Goes back to `/v1/auth/login/code` with the mailed code. Good for 10 minutes."
           },
           "enrolled": {
             "type": [
@@ -13951,6 +14882,25 @@
               "null"
             ],
             "description": "Goes back to `/v1/auth/mfa/verify`, or to `enroll` and `confirm` when\n`enrolled` is false. Good for 10 minutes."
+          }
+        }
+      },
+      "SignInRisk": {
+        "type": "object",
+        "description": "How much a sign-in looked like someone else's, and why.",
+        "required": [
+          "level",
+          "reasons"
+        ],
+        "properties": {
+          "level": {
+            "$ref": "#/components/schemas/RiskLevel"
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RiskReason"
+            }
           }
         }
       },
@@ -14288,6 +15238,25 @@
           }
         }
       },
+      "UpdateAlertRuleRequest": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "threshold": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "1 to 1000000. `null` goes back to the default."
+          }
+        }
+      },
       "UpdateAppRequest": {
         "type": "object",
         "description": "Every field optional: a PATCH only touches what it names.",
@@ -14300,6 +15269,13 @@
             "items": {
               "type": "string"
             }
+          },
+          "confirm_risky_sign_in": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "RISK-002: a sign-in of high risk also asks for a code mailed to the owner. The app needs\nan email provider, and a client that handles `email_code_required`."
           },
           "email_color": {
             "type": [

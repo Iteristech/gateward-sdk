@@ -28,7 +28,7 @@ Cada tag `vX.Y.Z` crea un GitHub Release con el tarball ya compilado. Se instala
 URL, sin clonar ni compilar:
 
 ```bash
-pnpm add https://github.com/Iteristech/gateward-sdk/releases/download/v0.6.0/gateward-sdk-0.6.0.tgz
+pnpm add https://github.com/Iteristech/gateward-sdk/releases/download/v0.7.0/gateward-sdk-0.7.0.tgz
 ```
 
 Para desarrollar el SDK junto a una app, el repo clonado al lado, como hacen el dashboard y el demo:
@@ -340,7 +340,7 @@ Si `verifyMfa` o `confirmMfa` fallan, `err.status` dice qué hacer:
 
 - **Maneja `MfaRequiredError` aunque tu app no use MFA.** El factor es de la cuenta: quien lo activa en
   otra app del mismo identity pool también lo necesita en la tuya.
-- Un 403 de `login()` que no es `MfaRequiredError` sigue siendo correo sin verificar.
+- Un 403 de `login()` que no es ninguno de los errores con nombre propio sigue siendo correo sin verificar.
 - `register()` lanza lo mismo en apps que entran sin verificar el correo. La cuenta ya quedó creada:
   sigue desde el error, no registres de nuevo.
 - Guarda el `mfaToken` en memoria, nunca en una URL ni en un log. Dibuja el QR en tu app: `otpauth_uri`
@@ -419,6 +419,31 @@ try {
 Un token sin `amr` se rechaza. Responde 403 y no 401: ante un 401, `createFetch()` renueva el token y
 reintenta, y eso no agrega el factor. Para otra audiencia, `{ audience: "<APP_ID>", requireMfa: true }`.
 
+## Código por correo cuando la entrada es rara
+
+Una app puede pedirle al Core que confirme las entradas que no parecen del dueño: otro dispositivo, otro país, un viaje imposible.
+Viene apagado, y lo enciende un admin de plataforma en el panel. Cuando pasa, `login()` lanza `EmailCodeRequiredError`: la contraseña
+era correcta, salió un código de seis dígitos al correo del dueño y no se guardó ninguna sesión.
+
+```ts
+import { EmailCodeRequiredError } from "@gateward/sdk";
+
+try {
+  await auth.login(email, password);
+} catch (err) {
+  if (!(err instanceof EmailCodeRequiredError)) throw err;
+  const code = await askForTheCode(); // tu pantalla: "Te mandamos un código a tu correo"
+  await auth.confirmLogin(err.confirmToken, code);
+}
+```
+
+- **Maneja el error antes de encenderlo en el panel.** Sin eso, la persona ve un 403 y no puede entrar.
+- Los `status` de `confirmLogin` dicen lo mismo que los de `verifyMfa`: 400 código equivocado, 401 venció, 429 espera. Para otro código, vuelve a
+  llamar `login()`; son 5 por hora.
+- Si la app además exige segundo factor, `confirmLogin` lanza `MfaRequiredError` y sigues con ese paso.
+- En React, el reto queda en `emailCodeChallenge`. Muestra el formulario mientras no sea `null`, llama `confirmLogin(code)` y usa `cancelMfa()` para volver
+  a la contraseña. Un código equivocado queda en `error`.
+
 ## Roles de app (miembros)
 
 `membership_role` es el rol propio de Gateward: `member` o `app_admin`. Se
@@ -468,6 +493,9 @@ await gw.sendEvent({
 
 const events = await gw.listEvents({ eventType: "app.checkout.completed", limit: 20 });
 
+// Entradas, altas y rechazos de tu app por día (scope events:read_app).
+const { days, active_users } = await gw.getMetrics("<APP_ID>", { days: 30, timezone: "America/Mexico_City" });
+
 // Per-app user metadata (scopes users:read_app / users:write_app).
 await gw.updateUserMetadata("<USER_ID>", { tier: "gold" }); // shallow-merge
 const meta = await gw.getUserMetadata("<USER_ID>");
@@ -503,8 +531,8 @@ Ver el módulo `src/lib/gateward/` del repo `gateward-dashboard`.
 ## Errores y observabilidad
 
 Toda respuesta no-2xx (o fallo de red) lanza `GatewardError` con `.status` y `.body`,
-más los helpers `.isUnauthorized` / `.isForbidden` / `.isRateLimited`. Dos subclases tienen su sección: `MfaRequiredError`
-([Segundo factor](#segundo-factor-mfa)) y `CaptchaRequiredError` ([Reto contra bots](#reto-contra-bots-captcha)).
+más los helpers `.isUnauthorized` / `.isForbidden` / `.isRateLimited`. Tres subclases tienen su sección: `MfaRequiredError`
+([Segundo factor](#segundo-factor-mfa)), `EmailCodeRequiredError` ([Código por correo](#código-por-correo-cuando-la-entrada-es-rara)) y `CaptchaRequiredError` ([Reto contra bots](#reto-contra-bots-captcha)).
 
 Para logging/metrics, pasá `hooks` a cualquier cliente:
 

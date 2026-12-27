@@ -88,6 +88,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/alert-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_alert_rules"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/alert-rules/{reason}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["update_alert_rule"];
+        trace?: never;
+    };
+    "/v1/admin/alert-webhooks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_alert_webhooks"];
+        put?: never;
+        post: operations["create_alert_webhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/alert-webhooks/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["delete_alert_webhook"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/alert-webhooks/{id}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["test_alert_webhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/alerts": {
         parameters: {
             query?: never;
@@ -198,6 +278,22 @@ export interface paths {
          *     whether anyone has restored one.
          */
         get: operations["list_launch_checks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_metrics"];
         put?: never;
         post?: never;
         delete?: never;
@@ -861,6 +957,22 @@ export interface paths {
         patch: operations["update_member_role"];
         trace?: never;
     };
+    "/v1/apps/{app_id}/metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_app_metrics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/apps/{app_id}/notification-templates": {
         parameters: {
             query?: never;
@@ -1271,6 +1383,23 @@ export interface paths {
          *     same generic error as a bad password.
          */
         post: operations["login"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/login/code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** RISK-002: ends a sign-in that looked like someone else's. To get another code, sign in again. */
+        post: operations["login_code"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2069,6 +2198,7 @@ export interface components {
             last_seen_at: string;
             /** Format: date-time */
             revoked_at?: string | null;
+            risk?: null | components["schemas"]["SignInRisk"];
             status: string;
             user_agent?: string | null;
             /** Format: uuid */
@@ -2082,7 +2212,7 @@ export interface components {
             closed_by_email?: string | null;
             /**
              * Format: int64
-             * @description Accounts tried, sessions stolen, lockouts or countries, depending on the reason.
+             * @description Accounts, sessions, lockouts or tries, depending on the reason.
              */
             count: number;
             /** Format: date-time */
@@ -2097,10 +2227,7 @@ export interface components {
             last_seen_at: string;
             /** @description The address, or the /64 of an IPv6 one. As `POST /v1/ecosystems/{id}/blocks` takes it. */
             network?: string | null;
-            /**
-             * @description `many_accounts_from_one_network`, `stolen_session`, `admin_under_attack`,
-             *     `account_under_attack` or `two_countries_at_once`.
-             */
+            /** @description One of `GET /v1/admin/alert-rules`, or `two_countries_at_once` if it opened before 0.14. */
             reason: string;
             /** @description `high` or `medium`. */
             severity: string;
@@ -2109,6 +2236,41 @@ export interface components {
             user_email?: string | null;
             /** Format: uuid */
             user_id?: string | null;
+        };
+        AlertRuleResponse: {
+            /** Format: int64 */
+            default_threshold: number;
+            enabled: boolean;
+            /** Format: int32 */
+            hours: number;
+            /** @description The `reason` of the alerts it opens. */
+            reason: string;
+            /** @description `high` or `medium`. It cannot be changed. */
+            severity: string;
+            /**
+             * Format: int64
+             * @description How many it takes, counting back `hours`.
+             */
+            threshold: number;
+            /**
+             * Format: date-time
+             * @description `null` when nobody has changed it.
+             */
+            updated_at?: string | null;
+        };
+        AlertWebhookResponse: {
+            /** Format: date-time */
+            created_at: string;
+            description?: string | null;
+            /** @description Without what follows the host: in Slack and Discord that part is a password. */
+            host: string;
+            /** Format: uuid */
+            id: string;
+            last_error?: string | null;
+            /** Format: date-time */
+            last_error_at?: string | null;
+            /** Format: date-time */
+            last_success_at?: string | null;
         };
         ApiKeyResponse: {
             /** Format: date-time */
@@ -2183,6 +2345,7 @@ export interface components {
         };
         AppResponse: {
             allowed_origins: string[];
+            confirm_risky_sign_in: boolean;
             /** Format: uuid */
             ecosystem_id: string;
             email_color?: string | null;
@@ -2366,6 +2529,11 @@ export interface components {
             /** @description Target user's email on admin status changes. */
             target_email?: string | null;
         };
+        CreateAlertWebhookRequest: {
+            description?: string | null;
+            /** @description `https`. The address of an incoming webhook of Slack or Discord works as it is. */
+            url: string;
+        };
         CreateApiKeyRequest: {
             /** Format: uuid */
             app_id?: string | null;
@@ -2454,6 +2622,10 @@ export interface components {
             /** @description Omit or leave empty to receive every event. */
             event_types?: string[];
             url: string;
+        };
+        CreatedAlertWebhookResponse: components["schemas"]["AlertWebhookResponse"] & {
+            /** @description Signs each delivery as in the webhooks of an app. Shown only here. */
+            secret: string;
         };
         /** @description The code is returned **once**, like an API key: only its hash is stored. */
         CreatedInvitationResponse: components["schemas"]["InvitationResponse"] & {
@@ -2892,6 +3064,12 @@ export interface components {
             status: string;
             version: string;
         };
+        LoginCodeRequest: {
+            /** @description The six digits that were mailed. */
+            code: string;
+            /** @description From the `email_code_required` response. */
+            confirm_token: string;
+        };
         LoginRequest: {
             email: string;
             password: string;
@@ -2931,6 +3109,94 @@ export interface components {
         };
         /** @enum {string} */
         MembershipRole: "member" | "app_admin";
+        MetricsCountry: {
+            /** @description ISO 3166. `null` when the address did not say. */
+            country_code?: string | null;
+            /** Format: int64 */
+            sign_ins: number;
+        };
+        MetricsDay: {
+            /** Format: int64 */
+            active_users: number;
+            /**
+             * Format: int64
+             * @description Tries on an account that was blocked by an admin.
+             */
+            blocked_account: number;
+            /** Format: date */
+            day: string;
+            /**
+             * Format: int64
+             * @description Sign-ins that got a code by email because they looked like someone else's.
+             */
+            email_code_asked: number;
+            /** Format: int64 */
+            high_risk: number;
+            /**
+             * Format: int64
+             * @description Accounts locked by too many wrong passwords.
+             */
+            lockouts: number;
+            /**
+             * Format: int64
+             * @description Sign-ins that got in with that risk. See `risk` in the sessions.
+             */
+            medium_risk: number;
+            /**
+             * Format: int64
+             * @description Sign-ins that got to the second factor, and the wrong codes.
+             */
+            second_factor_asked: number;
+            /** Format: int64 */
+            second_factor_failed: number;
+            /** Format: int64 */
+            sign_ins: number;
+            /** Format: int64 */
+            sign_ups: number;
+            /**
+             * Format: int64
+             * @description Tries with an address that has no account. 60 per network and hour at most.
+             */
+            unknown_email: number;
+            /**
+             * Format: int64
+             * @description The right password, with the email still to verify.
+             */
+            unverified: number;
+            /** Format: int64 */
+            wrong_password: number;
+        };
+        MetricsNetwork: {
+            /** Format: int64 */
+            accounts: number;
+            /** @description The address, or the /64 of an IPv6 one. */
+            network: string;
+            /** Format: int64 */
+            refused: number;
+        };
+        MetricsResponse: {
+            /**
+             * Format: int64
+             * @description People with a session used in the window. Not the sum of the days.
+             */
+            active_users: number;
+            /** @description Where people signed in from, 10 at most. */
+            countries: components["schemas"]["MetricsCountry"][];
+            /** @description Every day of the window, oldest first, with zeros. */
+            days: components["schemas"]["MetricsDay"][];
+            /** @description The networks with the most accounts refused, 10 at most. */
+            networks: components["schemas"]["MetricsNetwork"][];
+            /**
+             * Format: int64
+             * @description Members of the apps in view.
+             */
+            people: number;
+            /**
+             * Format: int64
+             * @description Of them, with a second factor on.
+             */
+            people_with_second_factor: number;
+        };
         /**
          * @description AUTH-014: whether an app's users can, or must, have a second factor. Whoever
          *     has one is asked for it everywhere in the pool, whatever the app says.
@@ -3163,8 +3429,8 @@ export interface components {
         };
         PutTemplateRequest: {
             /**
-             * @description Plain text. For `verification`, `password_reset`, `email_change` and
-             *     `invitation` it must contain `{{token}}`, or the email would carry no code.
+             * @description Plain text. For `verification`, `password_reset`, `email_change`, `invitation` and
+             *     `sign_in_code` it must contain `{{token}}`, or the email would carry no code.
              *     `{{app}}` is the name of the app.
              */
             body_text: string;
@@ -3281,6 +3547,10 @@ export interface components {
             /** Format: int64 */
             revoked: number;
         };
+        /** @enum {string} */
+        RiskLevel: "low" | "medium" | "high";
+        /** @enum {string} */
+        RiskReason: "new_device" | "new_network" | "new_country" | "impossible_travel" | "suspicious_network";
         ScopesResponse: {
             /** @description The catalog of scopes a service-account API key may be granted. */
             scopes: string[];
@@ -3374,10 +3644,13 @@ export interface components {
         /**
          * @description The 403 of a sign-in. `error` is `mfa_required` when the password was right and a
          *     second factor is owed, and only then are the next two present. It is
-         *     `captcha_required` when the app asks for a challenge first.
+         *     `captcha_required` when the app asks for a challenge first, and `email_code_required` when
+         *     the sign-in looks like someone else's and a code was mailed to the owner.
          */
         SignInRefused: {
             captcha?: null | components["schemas"]["CaptchaChallenge"];
+            /** @description Goes back to `/v1/auth/login/code` with the mailed code. Good for 10 minutes. */
+            confirm_token?: string | null;
             enrolled?: boolean | null;
             error: string;
             /**
@@ -3385,6 +3658,11 @@ export interface components {
              *     `enrolled` is false. Good for 10 minutes.
              */
             mfa_token?: string | null;
+        };
+        /** @description How much a sign-in looked like someone else's, and why. */
+        SignInRisk: {
+            level: components["schemas"]["RiskLevel"];
+            reasons: components["schemas"]["RiskReason"][];
         };
         SubmissionResponse: {
             /** Format: date-time */
@@ -3488,9 +3766,22 @@ export interface components {
         UpdateAdminRequest: {
             status: components["schemas"]["AdminStatus"];
         };
+        UpdateAlertRuleRequest: {
+            enabled?: boolean | null;
+            /**
+             * Format: int64
+             * @description 1 to 1000000. `null` goes back to the default.
+             */
+            threshold?: number | null;
+        };
         /** @description Every field optional: a PATCH only touches what it names. */
         UpdateAppRequest: {
             allowed_origins?: string[] | null;
+            /**
+             * @description RISK-002: a sign-in of high risk also asks for a code mailed to the owner. The app needs
+             *     an email provider, and a client that handles `email_code_required`.
+             */
+            confirm_risky_sign_in?: boolean | null;
             /** @description `#rrggbb`. An empty text removes it. */
             email_color?: string | null;
             email_locale?: null | components["schemas"]["EmailLocale"];
@@ -3722,6 +4013,247 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Readiness"];
+                };
+            };
+        };
+    };
+    list_alert_rules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Every rule, urgent first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertRuleResponse"][];
+                };
+            };
+            /** @description Not platform admin */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    update_alert_rule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Which rule, by the `reason` of its alerts */
+                reason: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateAlertRuleRequest"];
+            };
+        };
+        responses: {
+            /** @description In force from the next look, 5 minutes away at most */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertRuleResponse"];
+                };
+            };
+            /** @description Threshold out of range */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not platform admin */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No such rule */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_alert_webhooks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Oldest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertWebhookResponse"][];
+                };
+            };
+            /** @description Not platform admin */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    create_alert_webhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateAlertWebhookRequest"];
+            };
+        };
+        responses: {
+            /** @description It gets every alert from now on. `secret` is shown only here */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatedAlertWebhookResponse"];
+                };
+            };
+            /** @description Invalid URL, or no encryption key configured */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not platform admin */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description There are already 5 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    delete_alert_webhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Alert webhook ID */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not platform admin */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No such alert webhook */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    test_alert_webhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Alert webhook ID */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Queued. The list says in a few seconds whether it arrived */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not platform admin */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No such alert webhook */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };
@@ -4026,6 +4558,51 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LaunchChecksResponse"];
+                };
+            };
+            /** @description Not platform admin */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_metrics: {
+        parameters: {
+            query?: {
+                ecosystem_id?: string | null;
+                app_id?: string | null;
+                /** @description How many days, today included. 1 to 30, 7 when missing. */
+                days?: number | null;
+                /** @description Where a day starts, such as `America/Mexico_City`. UTC when missing. */
+                timezone?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The apps in view. Sign-ins to the panel are not counted */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MetricsResponse"];
+                };
+            };
+            /** @description Unknown timezone */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description Not platform admin */
@@ -6590,6 +7167,52 @@ export interface operations {
             };
         };
     };
+    get_app_metrics: {
+        parameters: {
+            query?: {
+                /** @description How many days, today included. 1 to 30, 7 when missing. */
+                days?: number | null;
+                /** @description Where a day starts, such as `America/Mexico_City`. UTC when missing. */
+                timezone?: string | null;
+            };
+            header?: never;
+            path: {
+                /** @description App ID */
+                app_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Only this app */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MetricsResponse"];
+                };
+            };
+            /** @description Unknown timezone */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not platform admin, and no events:read_app on this app */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     list_notification_templates: {
         parameters: {
             query?: never;
@@ -7772,7 +8395,7 @@ export interface operations {
                     "application/json": components["schemas"]["AppResponse"];
                 };
             };
-            /** @description Invalid policy, empty name, or a captcha test key in an app that becomes `production` */
+            /** @description Invalid policy, empty name, a captcha test key in an app that becomes `production`, or `confirm_risky_sign_in` without a way to send emails */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -8075,6 +8698,66 @@ export interface operations {
                 };
             };
             /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    login_code: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoginCodeRequest"];
+            };
+        };
+        responses: {
+            /** @description Signed in */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TokenResponse"];
+                };
+            };
+            /** @description Wrong code */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unknown, used or expired confirm_token: sign in again */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The app also requires a second factor, and there is none yet */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignInRefused"];
+                };
+            };
+            /** @description Too many wrong codes */
             429: {
                 headers: {
                     [name: string]: unknown;

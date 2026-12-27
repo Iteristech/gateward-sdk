@@ -1,5 +1,10 @@
 import type { OnCaptcha } from "./captcha.js";
-import { CaptchaRequiredError, GatewardError, MfaRequiredError } from "./errors.js";
+import {
+  CaptchaRequiredError,
+  EmailCodeRequiredError,
+  GatewardError,
+  MfaRequiredError,
+} from "./errors.js";
 import type { FetchLike, SignInRefused } from "./types.js";
 
 /** Observability callbacks fired around each request. All optional; a throw
@@ -319,9 +324,13 @@ function totalCountOf(res: Response): number | undefined {
 }
 
 function responseError(status: number, body: unknown): GatewardError {
-  const { error, mfa_token, enrolled, captcha } = (body ?? {}) as Partial<SignInRefused>;
+  const { error, mfa_token, enrolled, confirm_token, captcha } =
+    (body ?? {}) as Partial<SignInRefused>;
   if (status === 403 && error === "mfa_required" && mfa_token) {
     return new MfaRequiredError(mfa_token, enrolled === true);
+  }
+  if (status === 403 && error === "email_code_required" && confirm_token) {
+    return new EmailCodeRequiredError(confirm_token);
   }
   if (status === 403 && error === "captcha_required" && captcha) {
     return new CaptchaRequiredError(captcha);
