@@ -14622,7 +14622,7 @@
           "new_country",
           "impossible_travel",
           "suspicious_network",
-          "no_history"
+          "unknown_origin"
         ]
       },
       "ScopesResponse": {

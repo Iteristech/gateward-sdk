@@ -3550,7 +3550,7 @@ export interface components {
         /** @enum {string} */
         RiskLevel: "low" | "medium" | "high";
         /** @enum {string} */
-        RiskReason: "new_device" | "new_network" | "new_country" | "impossible_travel" | "suspicious_network" | "no_history";
+        RiskReason: "new_device" | "new_network" | "new_country" | "impossible_travel" | "suspicious_network" | "unknown_origin";
         ScopesResponse: {
             /** @description The catalog of scopes a service-account API key may be granted. */
             scopes: string[];
