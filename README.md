@@ -28,7 +28,7 @@ Cada tag `vX.Y.Z` crea un GitHub Release con el tarball ya compilado. Se instala
 URL, sin clonar ni compilar:
 
 ```bash
-pnpm add https://github.com/Iteristech/gateward-sdk/releases/download/v0.7.0/gateward-sdk-0.7.0.tgz
+pnpm add https://github.com/Iteristech/gateward-sdk/releases/download/v0.8.0/gateward-sdk-0.8.0.tgz
 ```
 
 Para desarrollar el SDK junto a una app, el repo clonado al lado, como hacen el dashboard y el demo:
@@ -811,6 +811,7 @@ a la que se mostró el formulario.
 
 | Scope | Métodos |
 |---|---|
+| `accounts:moderate` | `findAccounts`, `getAccount`, `blockAccount`, `unblockAccount`, `getAccountHistory` |
 | `invitations:write` | `createInvitations`, `listInvitations`, `revokeInvitation`, `resendInvitation` |
 | `waitlist:manage` | `listWaitlist`, `waitlistStats`, `getWaitlistEntry`, `confirmWaitlistEntry`, `exportWaitlist`, `releaseWaitlist`, `deleteWaitlistEntry` |
 | `notifications:send` | `sendNotification`, `listNotifications`, `getNotification`, `listTemplates`, `putTemplate`, `deleteTemplate`, `broadcast`, `broadcastSlice` |
@@ -822,6 +823,11 @@ const gw = new GatewardServer({ baseUrl, apiKey });
 
 await gw.createInvitations(appId, [{ email: "ana@app.com", role: "app_admin" }]);
 await gw.releaseWaitlist(appId, { count: 50 }); // por orden de llegada; crea invitaciones
+
+// Alguien hace mal uso de su cuenta: fuera de todas las apps del pool, con sus sesiones cerradas (Core 0.15.0).
+await gw.blockAccount(userId, { cause: "abuse", reason: "vende cuentas" }); // suspicious | compromised | abuse | other
+await gw.unblockAccount(userId, "fue un error");
+const history = await gw.getAccountHistory(userId); // cuándo, por qué y quién
 
 // Lista de espera con el correo en otro servicio (app con `waitlist_confirm_email` en false):
 const changed = await gw.listWaitlist(appId, { updatedSince: lastSync }); // inclusivo: deduplica por id y updated_at
