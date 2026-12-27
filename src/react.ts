@@ -8,6 +8,7 @@ export {
   useAuth,
   useUser,
   type AuthStatus,
+  type EmailCodeChallenge,
   type GatewardContextValue,
   type MfaChallenge,
 } from "./react/context.js";
