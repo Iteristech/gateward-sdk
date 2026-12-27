@@ -4,6 +4,16 @@ import {
   type RetryOptions,
 } from "./core/http.js";
 import {
+  findAccounts,
+  getAccount,
+  getAccountHistory,
+  setAccountStatus,
+  type AccountPage,
+  type BlockAccountInput,
+  type FindAccountsQuery,
+} from "./core/accounts.js";
+import type { ListEventsQuery, MetricsQuery, SendEventInput } from "./core/app-events.js";
+import {
   getMember,
   listMembers,
   setMemberRole,
@@ -67,6 +77,8 @@ import {
 import { route } from "./core/route.js";
 import { JwtVerifier, type VerifyTokenOptions } from "./jwt/verify.js";
 import type {
+  Account,
+  AccountStatusChange,
   CreatedInvitation,
   FormDefinition,
   FormSubmission,
@@ -104,28 +116,6 @@ export interface GatewardServerOptions {
   /** Expected token issuer for {@link GatewardServer.verifyToken}: the Core's
    *  `JWT_ISSUER`. Not assumed from `baseUrl`, since they can differ. */
   issuer?: string;
-}
-
-export interface SendEventInput {
-  /** Namespaced event type, e.g. `app.checkout.completed` (must contain a `.`). */
-  eventType: string;
-  /** Optional user the event is about — must be in the key's identity pool. */
-  userId?: string;
-  metadata?: Record<string, unknown>;
-}
-
-export interface ListEventsQuery {
-  eventType?: string;
-  userId?: string;
-  limit?: number;
-  offset?: number;
-}
-
-export interface MetricsQuery {
-  /** Today included. 1 to 30, 7 when missing. */
-  days?: number;
-  /** Where a day starts, like `America/Mexico_City`. UTC when missing. */
-  timezone?: string;
 }
 
 /** Server-to-server client authenticated by an API key. Emits events
@@ -185,6 +175,32 @@ export class GatewardServer {
       apiKey: this.apiKey,
       query: { days: query.days, timezone: query.timezone },
     });
+  }
+
+  /** People of the key's identity pool (this and the four below require
+   *  `accounts:moderate`, with no other app in the pool or a key without app). */
+  findAccounts(query: FindAccountsQuery = {}): Promise<AccountPage> {
+    return findAccounts(this.http, { apiKey: this.apiKey }, query);
+  }
+
+  getAccount(userId: string): Promise<Account> {
+    return getAccount(this.http, { apiKey: this.apiKey }, userId);
+  }
+
+  /** Ends its sessions and shuts it out of every app of the pool. */
+  blockAccount(userId: string, { cause, reason }: BlockAccountInput): Promise<void> {
+    const change = { account_status: "blocked", cause, reason } as const;
+    return setAccountStatus(this.http, { apiKey: this.apiKey }, userId, change);
+  }
+
+  /** `reason` says why it is fine again. */
+  unblockAccount(userId: string, reason: string): Promise<void> {
+    return setAccountStatus(this.http, { apiKey: this.apiKey }, userId, { account_status: "active", reason });
+  }
+
+  /** When it was blocked and let back in, by whom and why, newest first. */
+  getAccountHistory(userId: string): Promise<AccountStatusChange[]> {
+    return getAccountHistory(this.http, { apiKey: this.apiKey }, userId);
   }
 
   /** Read this app's metadata for one of its users (requires `users:read_app`).
@@ -471,6 +487,8 @@ export type {
   ReleaseWaitlistInput,
   WaitlistStatus,
 } from "./core/access.js";
+export type { AccountPage, BlockAccountInput, FindAccountsQuery } from "./core/accounts.js";
+export type { ListEventsQuery, MetricsQuery, SendEventInput } from "./core/app-events.js";
 export type { PutFormInput, SubmissionStatus } from "./core/forms.js";
 export type { VerifyTokenOptions } from "./jwt/verify.js";
 export type {
@@ -481,6 +499,10 @@ export type {
   SendNotificationInput,
 } from "./core/messaging.js";
 export type {
+  Account,
+  AccountStatus,
+  AccountStatusChange,
+  BlockCause,
   CreatedInvitation,
   FormDefinition,
   FormSubmission,
