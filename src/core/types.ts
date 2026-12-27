@@ -45,6 +45,11 @@ export type NotificationTemplate = Schemas["TemplateResponse"];
 export type MailingList = Schemas["ListResponse"];
 export type Subscriber = Schemas["SubscriberResponse"];
 export type AppMetrics = Schemas["MetricsResponse"];
+/** Someone of the identity pool, as `accounts:moderate` sees them. */
+export type Account = Schemas["UserSummary"];
+export type AccountStatus = Schemas["AccountStatus"];
+export type AccountStatusChange = Schemas["StatusChange"];
+export type BlockCause = Schemas["StatusCause"];
 /** One app the signed-in person has an account in. `is_current` is this one. */
 export type MyApp = Schemas["MyApp"];
 export type MySubscription = Schemas["MySubscription"];

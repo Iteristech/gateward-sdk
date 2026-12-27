@@ -9,6 +9,14 @@ que el SDK expone es `minor`; cambiar la firma de un método existente es
 
 ## [Unreleased]
 
+## [0.8.0] — 2026-12-27
+
+### Añadido
+
+- `blockAccount`, `unblockAccount`, `getAccountHistory`, `findAccounts` y `getAccount` en `GatewardServer`, para sacar de la app a quien hace mal
+  uso de su cuenta y dejar escrito por qué. Pide el Core 0.15.0 y una key con `accounts:moderate`; si varias apps comparten el identity pool,
+  la key va sin app.
+
 ## [0.7.0] — 2026-12-27
 
 ### Añadido
