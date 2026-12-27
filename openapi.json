@@ -1143,6 +1143,16 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "More than 60 in a minute",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -5107,6 +5117,16 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "More than 60 in a minute",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -7092,7 +7112,7 @@
             }
           },
           "403": {
-            "description": "Service accounts, or a session not scoped to an app",
+            "description": "Service accounts, a session not scoped to an app, or a sign-in that looked like someone else's, in a pool where an app sets `confirm_risky_sign_in`",
             "content": {
               "application/json": {
                 "schema": {
@@ -8035,7 +8055,7 @@
             }
           },
           "403": {
-            "description": "The app's `mfa_policy` is `off`, or a service account",
+            "description": "The app's `mfa_policy` is `off`, a service account, or a sign-in that looked like someone else's, in a pool where an app sets `confirm_risky_sign_in`",
             "content": {
               "application/json": {
                 "schema": {
@@ -14601,7 +14621,8 @@
           "new_network",
           "new_country",
           "impossible_travel",
-          "suspicious_network"
+          "suspicious_network",
+          "no_history"
         ]
       },
       "ScopesResponse": {

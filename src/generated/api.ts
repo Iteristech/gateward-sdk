@@ -3550,7 +3550,7 @@ export interface components {
         /** @enum {string} */
         RiskLevel: "low" | "medium" | "high";
         /** @enum {string} */
-        RiskReason: "new_device" | "new_network" | "new_country" | "impossible_travel" | "suspicious_network";
+        RiskReason: "new_device" | "new_network" | "new_country" | "impossible_travel" | "suspicious_network" | "no_history";
         ScopesResponse: {
             /** @description The catalog of scopes a service-account API key may be granted. */
             scopes: string[];
@@ -4607,6 +4607,15 @@ export interface operations {
             };
             /** @description Not platform admin */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description More than 60 in a minute */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7211,6 +7220,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            /** @description More than 60 in a minute */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     list_notification_templates: {
@@ -8464,7 +8482,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Service accounts, or a session not scoped to an app */
+            /** @description Service accounts, a session not scoped to an app, or a sign-in that looked like someone else's, in a pool where an app sets `confirm_risky_sign_in` */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -9210,7 +9228,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description The app's `mfa_policy` is `off`, or a service account */
+            /** @description The app's `mfa_policy` is `off`, a service account, or a sign-in that looked like someone else's, in a pool where an app sets `confirm_risky_sign_in` */
             403: {
                 headers: {
                     [name: string]: unknown;
