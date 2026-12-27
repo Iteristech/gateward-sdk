@@ -443,6 +443,8 @@ try {
 - Si la app además exige segundo factor, `confirmLogin` lanza `MfaRequiredError` y sigues con ese paso.
 - En React, el reto queda en `emailCodeChallenge`. Muestra el formulario mientras no sea `null`, llama `confirmLogin(code)` y usa `cancelMfa()` para volver
   a la contraseña. Un código equivocado queda en `error`.
+- **Si tu app comparte identity pool con una que lo encendió**, también te toca con la gente que está en las dos: con `mfa_policy: "required"`, tu `login()` puede pedir el código
+  antes de configurar el segundo factor. Y desde una entrada rara sin confirmar, `changeEmail()` y `enrollMfa()` responden 403.
 
 ## Roles de app (miembros)
 

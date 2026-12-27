@@ -14,7 +14,8 @@ que el SDK expone es `minor`; cambiar la firma de un método existente es
 ### Añadido
 
 - `EmailCodeRequiredError` y `confirmLogin(confirmToken, code)`, para las apps que piden un código por correo cuando la entrada no parece del
-  dueño. En React, `emailCodeChallenge` y `confirmLogin(code)`. Pide el Core 0.14.0; si la app no lo activa, nada cambia.
+  dueño. En React, `emailCodeChallenge` y `confirmLogin(code)`. Pide el Core 0.14.0; si ninguna app del identity pool lo activa, nada
+  cambia.
 - `getMetrics(appId, { days, timezone })` en `GatewardServer`: entradas, altas, rechazos y usuarios activos de una app por día. Pide el Core
   0.14.0.
 
