@@ -28,7 +28,7 @@ Cada tag `vX.Y.Z` crea un GitHub Release con el tarball ya compilado. Se instala
 URL, sin clonar ni compilar:
 
 ```bash
-pnpm add https://github.com/Iteristech/gateward-sdk/releases/download/v0.8.0/gateward-sdk-0.8.0.tgz
+pnpm add https://github.com/Iteristech/gateward-sdk/releases/download/v0.9.0/gateward-sdk-0.9.0.tgz
 ```
 
 Para desarrollar el SDK junto a una app, el repo clonado al lado, como hacen el dashboard y el demo:
@@ -449,6 +449,24 @@ try {
 - **Si tu app comparte identity pool con una que lo encendió**, también te toca con la gente que está en las dos: con `mfa_policy: "required"`, tu `login()` puede pedir el código
   antes de configurar el segundo factor. Y desde una entrada rara sin confirmar, `changeEmail()` y `enrollMfa()` responden 403.
 
+## Cuando la app pide una contraseña más fuerte
+
+La contraseña es de la cuenta y sirve en todas las apps de un identity pool. Si alguien llega a la tuya con una que no cumple tus reglas,
+`login()` lanza un `GatewardError` con `needsNewPassword`: la contraseña era correcta y ya salió un código a su correo.
+
+```ts
+try {
+  await auth.login(email, password);
+} catch (err) {
+  if (!(err instanceof GatewardError && err.needsNewPassword)) throw err;
+  const { code, password: stronger } = await askForANewOne(); // tu pantalla
+  await auth.resetPassword(code, stronger);
+  await auth.login(email, stronger);
+}
+```
+
+Pasa solo en apps que comparten su pool con otra de reglas más débiles. Pide el Core 0.16.0.
+
 ## Roles de app (miembros)
 
 `membership_role` es el rol propio de Gateward: `member` o `app_admin`. Se
@@ -537,7 +555,8 @@ Ver el módulo `src/lib/gateward/` del repo `gateward-dashboard`.
 ## Errores y observabilidad
 
 Toda respuesta no-2xx (o fallo de red) lanza `GatewardError` con `.status` y `.body`,
-más los helpers `.isUnauthorized` / `.isForbidden` / `.isRateLimited`. Tres subclases tienen su sección: `MfaRequiredError`
+más los helpers `.isUnauthorized` / `.isForbidden` / `.isRateLimited`. `.code` distingue errores con el mismo status: `wrong_password` es un 401
+que no cierra la sesión. Tres subclases tienen su sección: `MfaRequiredError`
 ([Segundo factor](#segundo-factor-mfa)), `EmailCodeRequiredError` ([Código por correo](#código-por-correo-cuando-la-entrada-es-rara)) y `CaptchaRequiredError` ([Reto contra bots](#reto-contra-bots-captcha)).
 
 Para logging/metrics, pasá `hooks` a cualquier cliente:

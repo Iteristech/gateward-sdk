@@ -9,7 +9,13 @@ que el SDK expone es `minor`; cambiar la firma de un método existente es
 
 ## [Unreleased]
 
+## [0.9.0] — 2026-12-30
+
 ### Añadido
+
+- `idempotencyKey` en `broadcast` y `broadcastSlice`: repetir la llamada con la misma no escribe dos veces a nadie. Pide el Core 0.16.0.
+- `GatewardError.needsNewPassword`, para quien entra con una contraseña más débil que la que pide la app, y `GatewardError.code`, que distingue
+  errores con el mismo status. Piden el Core 0.16.0.
 
 - `timeoutMs` en `GatewardAuth`, `GatewardServer` y `HttpClient`: cuánto espera cada intento, con la lectura de la respuesta incluida. Sin él,
   como hasta ahora, una llamada a un Core colgado puede esperar para siempre.
