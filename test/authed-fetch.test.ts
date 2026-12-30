@@ -22,7 +22,7 @@ function tokenResponse(tag = "1"): StubResponse {
 }
 
 const bearerOf = (headers: Record<string, string>) =>
-  headers["authorization"];
+  headers.authorization;
 
 describe("createFetch", () => {
   it("attaches the bearer to your own API", async () => {

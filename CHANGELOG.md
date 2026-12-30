@@ -13,7 +13,13 @@ que el SDK expone es `minor`; cambiar la firma de un método existente es
 
 - `timeoutMs` en `GatewardAuth`, `GatewardServer` y `HttpClient`: cuánto espera cada intento, con la lectura de la respuesta incluida. Sin él,
   como hasta ahora, una llamada a un Core colgado puede esperar para siempre.
+- `verify` en `GatewardServer`: `jwksUrl`, `cacheMaxAgeSec`, `clockToleranceSec` y los demás tiempos de `JwtVerifier`, que antes no se podían
+  cambiar desde ahí.
 - `watchTabs()`, para volver a seguir a las otras pestañas después de `dispose()`.
+
+### Cambiado
+
+- Pide Node 20 o superior. El 18 ya no recibe parches y nunca se probó en CI.
 
 ### Corregido
 

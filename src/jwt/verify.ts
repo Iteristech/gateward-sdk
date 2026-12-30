@@ -1,4 +1,4 @@
-import { decodeJwt, errors, jwtVerify } from "jose";
+import { errors, jwtVerify } from "jose";
 import type { FetchLike, GatewardClaims } from "../core/types.js";
 import { JwksCache, type KeySet } from "./jwks.js";
 
@@ -122,12 +122,6 @@ export class JwtVerifier {
   }
 }
 
-/** Decode claims WITHOUT verifying — never trust these for authorization.
- *  Used internally to read `exp` for refresh scheduling. */
-export function decodeClaims(token: string): GatewardClaims {
-  return decodeJwt(token) as unknown as GatewardClaims;
-}
-
 function asOptions(
   expect: string | string[] | VerifyTokenOptions,
 ): VerifyTokenOptions {
@@ -152,5 +146,5 @@ function isUnknownKey(err: unknown): boolean {
 
 function jwksUrlFor(baseUrl: string | undefined): string {
   if (!baseUrl) throw new Error("verify requires `baseUrl` or `jwksUrl`");
-  return baseUrl.replace(/\/+$/, "") + "/.well-known/jwks.json";
+  return `${baseUrl.replace(/\/+$/, "")}/.well-known/jwks.json`;
 }

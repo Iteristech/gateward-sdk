@@ -46,7 +46,7 @@ describe("getAppConfig", () => {
     expect(calls).toHaveLength(1);
     expect(calls[0]!.url).toBe(`${BASE}/v1/apps/current`);
     expect(calls[0]!.headers["x-gateward-app-id"]).toBe(APP);
-    expect(calls[0]!.headers["authorization"]).toBeUndefined();
+    expect(calls[0]!.headers.authorization).toBeUndefined();
     expect(a.environment).toBe("test");
     expect(b).toBe(a);
   });
