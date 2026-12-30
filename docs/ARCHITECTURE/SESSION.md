@@ -139,6 +139,10 @@ propaga es una sorpresa desagradable, no una optimización opcional.
 envolverlo desactivaría el sync en silencio, y las dos cosas están pensadas para
 usarse juntas.
 
+`<GatewardProvider config>` empieza a seguir a las otras pestañas en un efecto, no al construir el cliente:
+React puede descartar un render, y el oyente de ese cliente se quedaría en `window`. Por eso existe `watchTabs()`,
+que también lo vuelve a poner después de `dispose()` (StrictMode desmonta y monta una vez de más).
+
 ## Un refresh a la vez entre pestañas
 
 El refresh token es de un solo uso: si el Core ve uno ya rotado, marca la sesión como
@@ -195,7 +199,7 @@ correo en una app que exige segundo factor recibe `MfaRequiredError` de `confirm
 En React, el reto se quita cuando ya se sabe quién entró, no al recibir los tokens: entre los dos momentos
 la app mostraría otra vez la contraseña. `recoveryCodes` vive en el provider porque al confirmar ya hay
 sesión y la pantalla de login se desmonta. Sobrevive a `session_expired`, pero no a `signed_out`: quien
-sale puede dejarle el equipo a otra persona.
+sale puede dejarle el equipo a otra persona. Los retos y los errores se quitan en los dos casos.
 
 ## Expiración con el reloj del dispositivo
 
