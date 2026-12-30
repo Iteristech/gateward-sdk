@@ -1,4 +1,5 @@
 import { createLocalJWKSet, type JSONWebKeySet } from "jose";
+import { withDeadline } from "../core/deadline.js";
 import type { FetchLike } from "../core/types.js";
 
 export type KeySet = ReturnType<typeof createLocalJWKSet>;
@@ -57,30 +58,23 @@ export class JwksCache {
   }
 
   private async download(): Promise<KeySet> {
-    const abort = new AbortController();
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    // Raced as well as aborted: a custom fetch may ignore the signal.
-    const timeout = new Promise<never>((_, reject) => {
-      timer = setTimeout(() => {
-        reject(new Error(`timed out fetching JWKS from ${this.opts.url}`));
-        abort.abort();
-      }, this.opts.timeoutMs);
-    });
     try {
-      return await Promise.race([this.request(abort.signal), timeout]);
+      return await withDeadline(
+        `fetching JWKS from ${this.opts.url}`,
+        (signal) => this.request(signal),
+        this.opts.timeoutMs,
+      );
     } catch (err) {
       const known = this.lastKnown();
       if (known) return known;
       throw err;
-    } finally {
-      clearTimeout(timer);
     }
   }
 
-  private async request(signal: AbortSignal): Promise<KeySet> {
+  private async request(signal: AbortSignal | undefined): Promise<KeySet> {
     // Detached on purpose: browsers reject `fetch` called as a method.
     const { fetch, url } = this.opts;
-    const res = await fetch(url, { signal });
+    const res = await fetch(url, signal ? { signal } : {});
     if (!res.ok) throw new Error(`failed to fetch JWKS (${res.status}) from ${url}`);
     const keySet = createLocalJWKSet((await res.json()) as JSONWebKeySet);
     this.cached = { keySet, fetchedAt: Date.now() };

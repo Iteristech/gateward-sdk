@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
-import { HttpClient, GatewardError } from "../src/index.js";
+import { GatewardAuth, HttpClient, GatewardError } from "../src/index.js";
+import { GatewardServer } from "../src/server.js";
 import { stubFetch } from "./helpers.js";
 
 const BASE = "https://core.test";
@@ -132,5 +133,73 @@ describe("HttpClient in a browser", () => {
       vi.unstubAllGlobals();
     }
     expect(receiver).toBeUndefined();
+  });
+});
+
+/** Answers only when its signal fires, like a server that hangs. */
+const hang = (seen: Array<AbortSignal | undefined> = []) =>
+  ((_: string, init?: RequestInit) => {
+    seen.push(init?.signal ?? undefined);
+    if (init?.signal?.aborted) return Promise.reject(init.signal.reason);
+    return new Promise((_ok, fail) =>
+      init?.signal?.addEventListener("abort", () => fail(init.signal!.reason)),
+    );
+  }) as unknown as typeof globalThis.fetch;
+
+describe("HttpClient time limit", () => {
+  it("gives up on each attempt and retries only what is safe to repeat", async () => {
+    const seen: Array<AbortSignal | undefined> = [];
+    const http = new HttpClient({ baseUrl: BASE, retry: RETRY, timeoutMs: 10, fetch: hang(seen) });
+
+    const failure = await http.request("GET", "/v1/events").catch((e) => e);
+    expect(failure).toBeInstanceOf(GatewardError);
+    expect(failure).toMatchObject({ status: 0, message: expect.stringContaining("timed out after 10 ms") });
+    expect(seen).toHaveLength(3);
+    expect(seen.every((signal) => signal?.aborted)).toBe(true);
+
+    await expect(http.request("POST", "/v1/events", { body: {} })).rejects.toMatchObject({ status: 0 });
+    expect(seen).toHaveLength(4);
+  });
+
+  it("covers a body that never ends and a fetch that ignores signals", async () => {
+    const stuck = new Response(new ReadableStream());
+    const body = new HttpClient({ baseUrl: BASE, timeoutMs: 10, fetch: async () => stuck });
+    await expect(body.request("GET", "/x")).rejects.toMatchObject({ status: 0 });
+
+    const deaf = new HttpClient({ baseUrl: BASE, timeoutMs: 10, fetch: () => new Promise(() => {}) });
+    await expect(deaf.request("GET", "/x")).rejects.toMatchObject({ status: 0 });
+  });
+
+  it("is set from the clients an app uses", async () => {
+    const opts = { baseUrl: BASE, appId: "app-123", timeoutMs: 10, fetch: hang() };
+    await expect(new GatewardAuth(opts).getAppConfig()).rejects.toMatchObject({ status: 0 });
+    const server = new GatewardServer({ ...opts, apiKey: "gw_test_key" });
+    await expect(server.listEvents()).rejects.toMatchObject({ status: 0 });
+  });
+});
+
+describe("HttpClient when the caller gives up", () => {
+  it.each([
+    ["GET", undefined],
+    ["GET", 5_000],
+    ["POST", undefined],
+  ])("rejects a %s with AbortError, without retrying or reporting it", async (method, timeoutMs) => {
+    const hooks = { onRetry: vi.fn(), onError: vi.fn() };
+    const http = new HttpClient({
+      baseUrl: BASE,
+      retry: RETRY,
+      hooks,
+      fetch: hang(),
+      ...(timeoutMs ? { timeoutMs } : {}),
+    });
+    const abort = new AbortController();
+    const asked = http.request(method, "/v1/events", { signal: abort.signal });
+
+    abort.abort();
+
+    await expect(asked).rejects.toMatchObject({ name: "AbortError" });
+    await expect(http.request(method, "/x", { signal: abort.signal })).rejects.toMatchObject({ name: "AbortError" });
+    expect(hooks.onRetry).not.toHaveBeenCalled();
+    expect(hooks.onError).not.toHaveBeenCalled();
   });
 });

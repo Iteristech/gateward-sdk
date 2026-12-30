@@ -257,4 +257,33 @@ describe("staggered 401s", () => {
     expect(slow.status).toBe(200);
     expect(refreshes).toBe(1);
   });
+
+  it("lets go of the refused answer before asking again", async () => {
+    const { fetch } = stubFetch([tokenResponse("1"), tokenResponse("2")]);
+    const auth = new GatewardAuth({ baseUrl: BASE, appId: APP, fetch });
+    await auth.login("a@b.co", "pw");
+    const refused = new Response("a body nobody reads", { status: 401 });
+    const cancel = vi.spyOn(refused.body!, "cancel");
+    const answers = [refused, new Response("ok")];
+
+    const res = await auth.createFetch({ fetch: async () => answers.shift()! })(`${API}/orders`);
+
+    expect(await res.text()).toBe("ok");
+    expect(cancel).toHaveBeenCalledOnce();
+  });
+
+  it("does not send a spent stream again, but renews the token for the next call", async () => {
+    const { fetch } = stubFetch([tokenResponse("1"), tokenResponse("2")]);
+    const auth = new GatewardAuth({ baseUrl: BASE, appId: APP, fetch });
+    await auth.login("a@b.co", "pw");
+    const before = await auth.getAccessToken();
+    const api = vi.fn(async () => new Response("no", { status: 401 }));
+
+    const body = new Response("upload").body!;
+    const res = await auth.createFetch({ fetch: api })(`${API}/files`, { method: "POST", body });
+
+    expect(await res.text()).toBe("no");
+    expect(api).toHaveBeenCalledOnce();
+    expect(await auth.getAccessToken()).not.toBe(before);
+  });
 });
