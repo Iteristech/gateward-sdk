@@ -21,12 +21,18 @@ async function load(): Promise<TurnstileApi> {
   loading ??= new Promise((resolve, reject) => {
     const script = document.createElement("script");
     script.src = `${ORIGIN}/turnstile/v0/api.js?render=explicit`;
-    script.onload = () => resolve(loaded()!);
-    script.onerror = () => {
+    const fail = () => {
       loading = undefined;
       script.remove();
       reject(new Error(`could not load Turnstile: does your Content-Security-Policy allow ${ORIGIN}?`));
     };
+    // A blocker can answer with an empty script, which loads just fine.
+    script.onload = () => {
+      const api = loaded();
+      if (api) resolve(api);
+      else fail();
+    };
+    script.onerror = fail;
     document.head.append(script);
   });
   return loading;
@@ -51,8 +57,8 @@ export function turnstile(
     let id: string | undefined;
     try {
       return await new Promise<string>((resolve, reject) => {
-        const fail = (code?: string) => {
-          reject(new Error(`Turnstile failed: ${code ?? "unsupported browser"}`));
+        const fail = (code: string) => {
+          reject(new Error(`Turnstile failed: ${code}`));
           return true;
         };
         id = api.render(box, {
@@ -60,8 +66,10 @@ export function turnstile(
           sitekey: site_key,
           retry: "never",
           callback: resolve,
-          "error-callback": fail,
-          "unsupported-callback": fail,
+          "error-callback": (code?: string) => fail(code ?? "unknown error"),
+          "unsupported-callback": () => fail("unsupported browser"),
+          "timeout-callback": () => fail("nobody answered in time"),
+          "expired-callback": () => fail("the answer expired"),
         });
       });
     } finally {

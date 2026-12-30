@@ -80,7 +80,8 @@ function parseTokens(raw: string | null): TokenSet | null {
     const stored = JSON.parse(raw) as TokenSet | null;
     const usable =
       typeof stored?.accessToken === "string" &&
-      typeof stored.refreshToken === "string";
+      typeof stored.refreshToken === "string" &&
+      Number.isFinite(stored.expiresAt);
     return usable ? stored : null;
   } catch {
     return null;

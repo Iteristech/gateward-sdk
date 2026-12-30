@@ -119,6 +119,31 @@ describe("turnstile()", () => {
     expect(document.querySelector("#captcha")!.childElementCount).toBe(0);
   });
 
+  it("does not wait for ever for someone who left, nor keeps an answer that expired", async () => {
+    page.turnstile = api;
+    for (const callback of ["timeout-callback", "expired-callback"]) {
+      drawn = [];
+      const result = turnstile("#captcha")(challenge);
+      await vi.waitFor(() => expect(drawn).toHaveLength(1));
+      (drawn[0]!.params[callback] as () => void)();
+      await expect(result).rejects.toThrow("Turnstile failed");
+      expect(document.querySelector("#captcha")!.childElementCount).toBe(0);
+    }
+  });
+
+  it("tries again after a script that loaded without bringing anything", async () => {
+    const ask = turnstile("#captcha");
+    const emptied = ask(challenge);
+    await vi.waitFor(() => expect(scripts()).toHaveLength(1));
+    scripts()[0]!.dispatchEvent(new Event("load"));
+    await expect(emptied).rejects.toThrow("could not load Turnstile");
+    const again = ask(challenge);
+    await arrive();
+    await vi.waitFor(() => expect(drawn).toHaveLength(1));
+    drawn[0]!.params.callback("solved");
+    expect(await again).toBe("solved");
+  });
+
   it("says what is missing: the container, or the script; and tries the script again", async () => {
     await expect(turnstile("#other")(challenge)).rejects.toThrow("no container");
     const ask = turnstile("#captcha");

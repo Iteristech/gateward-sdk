@@ -84,7 +84,7 @@ describe("JwtVerifier", () => {
  *  test moves. */
 async function endpoint(opts: Partial<VerifyOptions> = {}) {
   const keys: JWK[] = [];
-  const state = { hits: 0, reply: "ok" as "ok" | "down" | "hang" };
+  const state = { hits: 0, reply: "ok" as "ok" | "down" | "hang" | "empty" };
   const start = Date.now();
   const clock = vi.spyOn(Date, "now").mockReturnValue(start);
 
@@ -102,7 +102,7 @@ async function endpoint(opts: Partial<VerifyOptions> = {}) {
     state.hits++;
     if (state.reply === "hang") return new Promise(() => {});
     if (state.reply === "down") return new Response("", { status: 503 });
-    return new Response(JSON.stringify({ keys }));
+    return new Response(JSON.stringify({ keys: state.reply === "empty" ? [] : keys }));
   }) as unknown as FetchLike;
 
   const sign = await addKey("k1");
@@ -176,6 +176,19 @@ describe("JWKS fetching", () => {
     await expect(verifier.verify(token)).rejects.toThrow(/503/);
   });
 
+  it("does not take an answer without keys for the keys", async () => {
+    const { state, verifier, sign, at } = await endpoint();
+    const token = await sign();
+    state.reply = "empty";
+    await expect(verifier.verify(token)).rejects.toThrow(/no keys/);
+    state.reply = "ok";
+    await verifier.verify(token);
+    state.reply = "empty";
+
+    at(HOUR + 1);
+    expect((await verifier.verify(token)).sub).toBe("user-1");
+  });
+
   it("gives up on a request that never answers", async () => {
     const { state, verifier, sign } = await endpoint({ fetchTimeoutSec: 0.02 });
     state.reply = "hang";
@@ -203,6 +216,16 @@ describe("audience", () => {
 
     await expect(server.verifyToken(await sign())).rejects.toThrow(/no audience/);
     await expect(server.verifyToken(await sign(), "")).rejects.toThrow(/no audience/);
+  });
+
+  it("never falls back to the default when the one given is empty", async () => {
+    const { verifier, sign } = await endpoint();
+    const token = await sign();
+
+    for (const empty of ["", []]) {
+      await expect(verifier.verify(token, empty)).rejects.toThrow(/no audience/);
+      await expect(verifier.verify(token, { audience: empty })).rejects.toThrow(/no audience/);
+    }
   });
 
   it("accepts a list for a backend that serves several apps", async () => {
