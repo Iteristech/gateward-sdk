@@ -18,6 +18,10 @@ que el SDK expone es `minor`; cambiar la firma de un método existente es
 - `<GatewardProvider config={{ … }}>` con el objeto escrito dentro del componente creaba un cliente, un oyente en `window` y una llamada a
   `/v1/auth/me` en cada render. Ahora hay uno por `baseUrl` y `appId`, y se cierra al desmontar. Cambiar otra opción de `config` después del
   primer render ya no tiene efecto.
+- `listMembers`, `getMember` y `setMemberRole` de `GatewardAuth` renuevan el token y repiten la llamada una vez tras un 401, como el resto.
+- `submitForm` mandaba el formulario sin nombre si la sesión no se podía comprobar (sin red, 5xx). Ahora falla con ese error, y solo va
+  anónimo cuando no hay sesión. También renueva el token y repite tras un 401.
+- `getAppConfig({ force: true })` podía terminar con la respuesta vieja si otra lectura seguía en curso.
 - En React, al terminar la sesión no quedan en pantalla el reto del segundo factor, el del correo ni el último error. Los códigos de
   recuperación siguen ahí si la sesión venció, porque no se vuelven a mostrar.
 

@@ -119,6 +119,36 @@ describe("contact forms", () => {
     expect(calls[2]!.headers.authorization).toBeUndefined();
   });
 
+  it("renews a refused token and posts again, still signed", async () => {
+    const { auth, calls } = client([
+      tokens(),
+      { status: 401, json: { error: "unauthorized" } },
+      tokens(),
+      { status: 202, json: {} },
+    ]);
+    await auth.login("ana@app.com", "pw");
+    await auth.submitForm("members", { message: "hi" });
+    expect(calls[2]!.url).toBe(`${BASE}/v1/auth/refresh`);
+    expect(calls[3]!.headers.authorization).toMatch(/^Bearer /);
+    expect(calls[3]!.body).toEqual(calls[1]!.body);
+  });
+
+  it("does not post without a name because the session could not be checked", async () => {
+    const { auth, calls } = client([
+      { json: { ...(tokens() as { json: object }).json, expires_in: 0 } },
+      { status: 503, json: { error: "down" } },
+      { status: 401, json: { error: "unauthorized" } },
+      { status: 202, json: {} },
+    ]);
+    await auth.login("ana@app.com", "pw");
+    await expect(auth.submitForm("contact", { message: "hi" })).rejects.toMatchObject({ status: 503 });
+    expect(calls).toHaveLength(2);
+
+    await auth.submitForm("contact", { message: "hi" });
+    expect(calls[3]!.url).toBe(`${BASE}/v1/forms/contact/submissions`);
+    expect(calls[3]!.headers.authorization).toBeUndefined();
+  });
+
   it("exposes every failing field on the error", async () => {
     const { auth } = client([
       {

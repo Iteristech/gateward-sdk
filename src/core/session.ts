@@ -311,18 +311,23 @@ export abstract class AuthSession {
     } = {},
   ): Promise<T> {
     const { retryOn401 = true, ...rest } = opts;
+    return this.withToken(
+      (bearer) => this.http.request<T>(method, path, { ...rest, bearer }),
+      retryOn401,
+    );
+  }
+
+  /** Runs `call` with the access token, and once more with a new one after a 401. */
+  protected async withToken<T>(
+    call: (bearer: string) => Promise<T>,
+    retryOn401 = true,
+  ): Promise<T> {
     const token = await this.getAccessToken();
     try {
-      return await this.http.request<T>(method, path, { ...rest, bearer: token });
+      return await call(token);
     } catch (err) {
-      if (retryOn401 && isUnauthorized(err)) {
-        const refreshed = await this.refreshIfStale(token);
-        return this.http.request<T>(method, path, {
-          ...rest,
-          bearer: refreshed.accessToken,
-        });
-      }
-      throw err;
+      if (!retryOn401 || !isUnauthorized(err)) throw err;
+      return call((await this.refreshIfStale(token)).accessToken);
     }
   }
 

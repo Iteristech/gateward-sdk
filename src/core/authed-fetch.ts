@@ -62,7 +62,9 @@ export function createAuthedFetch(
 
 /** Token, or `null` when signed out. A 401 means "not signed in" (normal);
  *  anything else is a real failure and propagates. */
-async function tokenOrNull(session: FetchSession): Promise<string | null> {
+export async function tokenOrNull(
+  session: Pick<FetchSession, "getAccessToken">,
+): Promise<string | null> {
   try {
     return await session.getAccessToken();
   } catch (err) {
