@@ -263,7 +263,7 @@ export type {
 export type { AccountPage, BlockAccountInput, FindAccountsQuery } from "./core/accounts.js";
 export type { ListEventsQuery, MetricsQuery, SendEventInput } from "./core/app-events.js";
 export type { PutFormInput, SubmissionStatus } from "./core/forms.js";
-export type { VerifyTokenOptions } from "./jwt/verify.js";
+export { JwtVerifier, type VerifyOptions, type VerifyTokenOptions } from "./jwt/verify.js";
 export type { GatewardServerOptions } from "./server/client.js";
 export type {
   BroadcastInput,

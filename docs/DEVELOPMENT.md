@@ -74,5 +74,5 @@ Están en [CONVENTIONS.md](./CONVENTIONS.md).
 
 - Los PRs de forks corren en `ubuntu-latest`, nunca en el pool self-hosted. El workflow lo decide con `github.event.pull_request.head.repo.fork`; no se quita.
 - Nunca `pull_request_target` con checkout del código del PR: daría secrets y permisos de escritura a código no confiable.
-- Los workflows llevan `timeout-minutes` y `concurrency`, y no usan caches en runners efímeros.
+- Los workflows llevan `timeout-minutes` y `concurrency`, y no usan caches en runners efímeros. Leen el repo y nada más; solo `release.yml` puede escribir. El checkout no deja guardado el token.
 - `release.yml` corre solo con tags `v*.*.*` y exige que el tag coincida con `package.json`.
