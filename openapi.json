@@ -682,6 +682,19 @@
             }
           },
           {
+            "name": "owner_id",
+            "in": "query",
+            "description": "The person or service account the key acts for.",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            }
+          },
+          {
             "name": "limit",
             "in": "query",
             "required": false,
@@ -1920,6 +1933,81 @@
           },
           "429": {
             "description": "An API key changed 30 accounts in an hour",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/admin/users/{id}/apps": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "The apps a person belongs to, so that nobody has to ask app by app.",
+        "operationId": "list_user_apps",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "User ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Apps of the user, oldest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/UserApp"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not platform admin",
             "content": {
               "application/json": {
                 "schema": {
@@ -13357,6 +13445,14 @@
               "null"
             ],
             "format": "int64"
+          },
+          "owner_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "The person or service account the key acts for."
           }
         }
       },
@@ -15843,6 +15939,36 @@
               "string",
               "null"
             ]
+          }
+        }
+      },
+      "UserApp": {
+        "type": "object",
+        "required": [
+          "app_id",
+          "name",
+          "role",
+          "status",
+          "joined_at"
+        ],
+        "properties": {
+          "app_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "joined_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "$ref": "#/components/schemas/MembershipRole"
+          },
+          "status": {
+            "type": "string",
+            "description": "Of the membership: only an `active` one can sign in."
           }
         }
       },

@@ -488,6 +488,23 @@ export interface paths {
         patch: operations["update_user_status"];
         trace?: never;
     };
+    "/v1/admin/users/{id}/apps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The apps a person belongs to, so that nobody has to ask app by app. */
+        get: operations["list_user_apps"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/users/{id}/metadata": {
         parameters: {
             query?: never;
@@ -3047,6 +3064,11 @@ export interface components {
             limit?: number | null;
             /** Format: int64 */
             offset?: number | null;
+            /**
+             * Format: uuid
+             * @description The person or service account the key acts for.
+             */
+            owner_id?: string | null;
         };
         ListEventsQuery: {
             /** Format: uuid */
@@ -3913,6 +3935,16 @@ export interface components {
             status?: string | null;
             url?: string | null;
         };
+        UserApp: {
+            /** Format: uuid */
+            app_id: string;
+            /** Format: date-time */
+            joined_at: string;
+            name: string;
+            role: components["schemas"]["MembershipRole"];
+            /** @description Of the membership: only an `active` one can sign in. */
+            status: string;
+        };
         UserMetadataResponse: {
             metadata: unknown;
         };
@@ -4495,6 +4527,8 @@ export interface operations {
             query?: {
                 ecosystem_id?: string | null;
                 app_id?: string | null;
+                /** @description The person or service account the key acts for. */
+                owner_id?: string | null;
                 limit?: number | null;
                 offset?: number | null;
             };
@@ -5262,6 +5296,41 @@ export interface operations {
             };
             /** @description An API key changed 30 accounts in an hour */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_user_apps: {
+        parameters: {
+            query?: {
+                limit?: number | null;
+                offset?: number | null;
+            };
+            header?: never;
+            path: {
+                /** @description User ID */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Apps of the user, oldest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserApp"][];
+                };
+            };
+            /** @description Not platform admin */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
