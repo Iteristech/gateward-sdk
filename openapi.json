@@ -6,7 +6,7 @@
     "license": {
       "name": "Proprietary"
     },
-    "version": "0.15.0"
+    "version": "0.16.0"
   },
   "paths": {
     "/.well-known/jwks.json": {
@@ -62,7 +62,7 @@
         "tags": [
           "health"
         ],
-        "summary": "OBS-002: liveness probe — returns 200 as long as the process is\nrunning and can accept connections. Does NOT check dependencies\n(Postgres/Redis) — a blip in a dependency should not restart the\ncontainer, only deschedule it from the load balancer (readiness's job).\nThis is what the container HEALTHCHECK (Docker/Coolify) hits.",
+        "summary": "OBS-002: liveness probe — returns 200 as long as the process is\nrunning and can accept connections. Does NOT check dependencies\n(Postgres/Redis) — a blip in a dependency should not restart the\ncontainer, only deschedule it from the load balancer (readiness's job).\nThis is what the container HEALTHCHECK hits.",
         "operationId": "health",
         "responses": {
           "200": {
@@ -149,7 +149,7 @@
             }
           },
           "403": {
-            "description": "No `accounts:moderate`, or called from a web page",
+            "description": "No `accounts:read` nor `accounts:moderate`, or called from a web page",
             "content": {
               "application/json": {
                 "schema": {
@@ -1685,7 +1685,7 @@
             }
           },
           "403": {
-            "description": "Not platform admin nor `accounts:moderate`, or another pool than the key's",
+            "description": "Not platform admin, `accounts:read` nor `accounts:moderate`, or another pool than the key's",
             "content": {
               "application/json": {
                 "schema": {
@@ -1768,6 +1768,16 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "More than 60 calls a minute for this app",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -1810,7 +1820,7 @@
             }
           },
           "403": {
-            "description": "Not platform admin nor `accounts:moderate`",
+            "description": "Not platform admin, `accounts:read` nor `accounts:moderate`",
             "content": {
               "application/json": {
                 "schema": {
@@ -2345,7 +2355,7 @@
             }
           },
           "403": {
-            "description": "Not platform admin nor `accounts:moderate`",
+            "description": "Not platform admin, `accounts:read` nor `accounts:moderate`",
             "content": {
               "application/json": {
                 "schema": {
@@ -3318,7 +3328,7 @@
           }
         ],
         "requestBody": {
-          "description": "The provider's own payload: Resend (Svix-signed) or, for the http kind, `{type, email, permanent}` signed in `X-Gateward-Signature`",
+          "description": "The provider's own payload: Resend (Svix-signed) or, for the http kind, `{type, email, permanent}` signed in `X-Gateward-Signature` over `{timestamp}.{body}`, with the Unix time in `X-Gateward-Timestamp`",
           "content": {
             "application/json": {
               "schema": {
@@ -3635,7 +3645,7 @@
             }
           },
           "403": {
-            "description": "Not platform admin, and no forms:manage on this app",
+            "description": "Not platform admin, and no forms:manage on this app. A key that adds addresses to `notify_team` also needs notifications:send",
             "content": {
               "application/json": {
                 "schema": {
@@ -4757,6 +4767,16 @@
               }
             }
           },
+          "409": {
+            "description": "`idempotency_key` was used for a broadcast with other content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "429": {
             "description": "The app's daily recipient cap would be exceeded",
             "content": {
@@ -5655,7 +5675,7 @@
             }
           },
           "429": {
-            "description": "More than 120 notifications a minute for this app",
+            "description": "More than 120 notifications a minute for this app, or 30 an hour for this address",
             "content": {
               "application/json": {
                 "schema": {
@@ -5902,7 +5922,7 @@
         },
         "responses": {
           "200": {
-            "description": "Address suppressed; only its hash is kept",
+            "description": "Address suppressed; only its hash is kept. `reason` is the one in force: `manual` does not replace a bounce nor a complaint",
             "content": {
               "application/json": {
                 "schema": {
@@ -5994,6 +6014,16 @@
           },
           "404": {
             "description": "That address was not suppressed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It bounced or complained: only a platform admin can lift that",
             "content": {
               "application/json": {
                 "schema": {
@@ -7345,7 +7375,7 @@
             }
           },
           "403": {
-            "description": "Service accounts have no password",
+            "description": "Service accounts have no password, and a doubtful sign-in cannot change it",
             "content": {
               "application/json": {
                 "schema": {
@@ -7378,7 +7408,7 @@
           "auth"
         ],
         "summary": "SELF-DELETE-001: GDPR's right to erasure, and an App Store requirement for\nany app that ships to mobile. Until now only a platform admin could touch\n`account_status`, so a user had no way out on their own.",
-        "description": "Scope is the calling app: leaving tennispro does not delete you from\nnewbase. The identity itself is only anonymized once no membership is left\nanywhere in its identity_pool.\n\nSoft delete, not `DELETE FROM users`: `events` references the user, and\nerasing the audit trail of an account is its own problem. The email is\nanonymized instead, which satisfies erasure and frees the address for\nre-registration.",
+        "description": "Scope is the calling app: leaving one does not delete you from\nanother. The identity itself is only anonymized once no membership is left\nanywhere in its identity_pool.\n\nSoft delete, not `DELETE FROM users`: `events` references the user, and\nerasing the audit trail of an account is its own problem. The email is\nanonymized instead, which satisfies erasure and frees the address for\nre-registration.",
         "operationId": "delete_account",
         "requestBody": {
           "content": {
@@ -7405,7 +7435,7 @@
             }
           },
           "403": {
-            "description": "Service accounts, a session not scoped to an app, or a blocked account",
+            "description": "Service accounts, a session not scoped to an app, a doubtful sign-in, or a blocked account",
             "content": {
               "application/json": {
                 "schema": {
@@ -7567,7 +7597,7 @@
             }
           },
           "403": {
-            "description": "Email not verified, a second factor is owed, or the app asks for a challenge after a few tries",
+            "description": "Email not verified, a second factor is owed, the app asks for a challenge after a few tries, or `password_change_required`",
             "content": {
               "application/json": {
                 "schema": {
@@ -7892,6 +7922,16 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "An API key, or a session without an app",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -7951,6 +7991,16 @@
           },
           "401": {
             "description": "Not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "An API key, or a session without an app",
             "content": {
               "application/json": {
                 "schema": {
@@ -11378,6 +11428,13 @@
             "format": "uuid",
             "description": "The `next` of the previous slice."
           },
+          "idempotency_key": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Up to 200 characters you choose, one per send. Asking again with it answers what the first\ntime did and mails nobody twice, so a request that timed out is safe to repeat. Use another\none for each slice."
+          },
           "limit": {
             "type": [
               "integer",
@@ -11682,7 +11739,7 @@
               },
               {
                 "$ref": "#/components/schemas/TokenResponse",
-                "description": "The session, when this ended a sign-in."
+                "description": "The session, when this ended a sign-in. Absent too if the 10 minutes ran out in between:\nthe factor is on, sign in again."
               }
             ]
           }
@@ -11913,7 +11970,7 @@
               },
               {
                 "$ref": "#/components/schemas/MfaPolicy",
-                "description": "AUTH-014. Omitted means `off`."
+                "description": "AUTH-014. Omitted means `off`. With `required` the app needs an email provider, and a client\nthat handles `email_code_required` and `mfa_required`: who has no second factor yet reads a\ncode in their mailbox and then sets it up."
               }
             ]
           },
@@ -12446,6 +12503,13 @@
           "error"
         ],
         "properties": {
+          "code": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Set where a client has to tell this error from others of the same status: `wrong_password`\nis a 401 that does not end the session."
+          },
           "error": {
             "type": "string",
             "description": "What went wrong. Safe to show to whoever integrates, not written for end users."
@@ -12859,7 +12923,7 @@
           },
           "outcome": {
             "type": "string",
-            "description": "`imported` (new identity), `linked` (identity already in the pool, got\na membership in this app), `skipped` (already a member), `failed`."
+            "description": "`imported` (new identity), `linked` (identity already in the pool, got\na membership in this app), `skipped` (already a member), `failed`. With\nan API key of an app that shares its identity pool, only the last two."
           },
           "user_id": {
             "type": [
@@ -12884,7 +12948,7 @@
               },
               {
                 "$ref": "#/components/schemas/AccountStatus",
-                "description": "`active`, `unverified`, `blocked` or `banned`. An API key of an app that\nshares its identity pool can only use the first two: the others would shut\nthe address out of its neighbours. Default: `active`, or `unverified` when\nthe address is not verified and the app asks for it."
+                "description": "`active`, `unverified`, `blocked` or `banned`. Default: `active`, or\n`unverified` when the address is not verified and the app asks for it."
               }
             ]
           },
@@ -12896,7 +12960,7 @@
               "boolean",
               "null"
             ],
-            "description": "Imported users come from a system where they already existed, so it\ndefaults to `true`. An API key of an app that shares its identity pool\ncannot vouch for an address: there it defaults to `false`, and `true`\nfails the row."
+            "description": "Imported users come from a system where they already existed, so it\ndefaults to `true`."
           },
           "metadata": {
             "description": "Written to the membership's `local_metadata` (name, tier, legacy id)."
@@ -13122,6 +13186,7 @@
           "kty",
           "crv",
           "alg",
+          "use",
           "kid",
           "x",
           "y"
@@ -13138,6 +13203,10 @@
           },
           "kty": {
             "type": "string"
+          },
+          "use": {
+            "type": "string",
+            "description": "Always `sig`: some verifiers skip a key that does not say what it is for."
           },
           "x": {
             "type": "string"
@@ -13166,6 +13235,7 @@
         "description": "LAUNCH-001: something to fix before real people sign up.",
         "enum": [
           "secrets_key_missing",
+          "secrets_unreadable",
           "issuer_not_https",
           "proxy_not_trusted",
           "admins_without_second_factor",
@@ -14510,9 +14580,17 @@
           "status",
           "db",
           "redis",
+          "broken",
           "version"
         ],
         "properties": {
+          "broken": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Loops of this replica that broke in the last minutes and are being started again, such\nas `webhooks`. It keeps serving, so they do not make it `degraded`."
+          },
           "db": {
             "type": "string",
             "description": "`ok` or `down`."
@@ -15053,7 +15131,7 @@
       },
       "SignInRefused": {
         "type": "object",
-        "description": "The 403 of a sign-in. `error` is `mfa_required` when the password was right and a\nsecond factor is owed, and only then are the next two present. It is\n`captcha_required` when the app asks for a challenge first, and `email_code_required` when\nthe sign-in looks like someone else's and a code was mailed to the owner.",
+        "description": "The 403 of a sign-in. `error` is `mfa_required` when the password was right and a\nsecond factor is owed, and only then are the next two present. It is\n`captcha_required` when the app asks for a challenge first, and `email_code_required` when\na code was mailed to the owner: the sign-in looks like someone else's, or a second factor is\nabout to be set up for the first time. With `password_change_required` the password was right but\nfalls short of what this app, which the person joined later, asks for: the code that sets another\none is in their mailbox, for `/v1/auth/reset-password`.",
         "required": [
           "error"
         ],
@@ -15758,7 +15836,7 @@
               "string",
               "null"
             ],
-            "description": "`active` or `disabled`. Disabling stops the fan-out without losing the\nendpoint's history."
+            "description": "`active` or `disabled`. Disabling also drops what was waiting to go out; the log of\ndeliveries stays."
           },
           "url": {
             "type": [
@@ -16129,7 +16207,7 @@
     },
     {
       "name": "mcp",
-      "description": "The accounts of a pool, for an AI agent (accounts:moderate)"
+      "description": "The accounts of a pool, for an AI agent (accounts:read, or accounts:moderate to change them)"
     },
     {
       "name": "users",

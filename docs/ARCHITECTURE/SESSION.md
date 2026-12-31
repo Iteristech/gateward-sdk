@@ -139,6 +139,10 @@ propaga es una sorpresa desagradable, no una optimización opcional.
 envolverlo desactivaría el sync en silencio, y las dos cosas están pensadas para
 usarse juntas.
 
+`<GatewardProvider config>` empieza a seguir a las otras pestañas en un efecto, no al construir el cliente:
+React puede descartar un render, y el oyente de ese cliente se quedaría en `window`. Por eso existe `watchTabs()`,
+que también lo vuelve a poner después de `dispose()` (StrictMode desmonta y monta una vez de más).
+
 ## Un refresh a la vez entre pestañas
 
 El refresh token es de un solo uso: si el Core ve uno ya rotado, marca la sesión como
@@ -156,8 +160,9 @@ Lo que el lock no cubre:
   bueno y la sesión no se borra. El Core sí pudo ver el token repetido.
 - **Una pestaña que no suelta el lock** (petición colgada) no bloquea a las demás: a los 10 s
   siguen sin él.
-- **La respuesta perdida de un refresh** no se resuelve en el cliente: el par nuevo existe
-  solo en el Core. Necesita una ventana de gracia allá.
+- **La respuesta perdida de un refresh** (la red se corta, vence `timeoutMs`, o contesta 502, 503 o 504): el Core pudo
+  rotar y el par nuevo existe solo allá. Durante 30 s repite esa misma respuesta, así que el SDK la pide otra vez, una
+  sola, y solo si nadie cambió el par guardado: si otra pestaña ya renovó, usa ese. Si tampoco llega, el par viejo se queda guardado y sirve hasta que pasen esos 30 s; después, usarlo cierra la sesión.
 
 El par se relee también antes de guardar. Si la sesión se cerró mientras el refresh estaba en
 vuelo, la respuesta se descarta: guardarla resucitaría la sesión. Y un reintento tras 401 se
@@ -195,7 +200,7 @@ correo en una app que exige segundo factor recibe `MfaRequiredError` de `confirm
 En React, el reto se quita cuando ya se sabe quién entró, no al recibir los tokens: entre los dos momentos
 la app mostraría otra vez la contraseña. `recoveryCodes` vive en el provider porque al confirmar ya hay
 sesión y la pantalla de login se desmonta. Sobrevive a `session_expired`, pero no a `signed_out`: quien
-sale puede dejarle el equipo a otra persona.
+sale puede dejarle el equipo a otra persona. Los retos y los errores se quitan en los dos casos.
 
 ## Expiración con el reloj del dispositivo
 

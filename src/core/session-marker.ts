@@ -49,9 +49,8 @@ export function withSessionMarker(
     },
   };
   // Forwarded, or wrapping would silently disable cross-tab sync.
-  if (storage.subscribe) {
-    wrapped.subscribe = (listener) => storage.subscribe!(listener);
-  }
+  const subscribe = storage.subscribe?.bind(storage);
+  if (subscribe) wrapped.subscribe = (listener) => subscribe(listener);
   return wrapped;
 }
 

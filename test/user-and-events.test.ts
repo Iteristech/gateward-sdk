@@ -45,7 +45,7 @@ describe("getUser", () => {
     const user = await auth.getUser();
 
     expect(calls[1]!.url).toBe(`${BASE}/v1/auth/me`);
-    expect(calls[1]!.headers["authorization"]).toMatch(/^Bearer /);
+    expect(calls[1]!.headers.authorization).toMatch(/^Bearer /);
     expect(user.email).toBe("ana@app.com");
     expect(user.membership_role).toBe("member");
     expect(user.metadata).toEqual({ display_name: "Ana" });

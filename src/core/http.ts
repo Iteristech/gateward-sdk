@@ -1,4 +1,5 @@
 import type { OnCaptcha } from "./captcha.js";
+import { withDeadline } from "./deadline.js";
 import {
   CaptchaRequiredError,
   EmailCodeRequiredError,
@@ -48,7 +49,7 @@ interface ResolvedRetry {
 }
 
 export interface HttpClientOptions {
-  /** Base URL of the Core, e.g. `https://gateward.fondor.space`. */
+  /** Base URL of the Core, e.g. `https://auth.example.com`. */
   baseUrl: string;
   /** App id sent as `X-Gateward-App-Id` on every request when set. */
   appId?: string;
@@ -60,6 +61,9 @@ export interface HttpClientOptions {
   hooks?: RequestHooks;
   /** Automatic retry. `false`/omitted = no retries; `true` = defaults. */
   retry?: RetryOptions | boolean;
+  /** Give up on an attempt after this long, body included. It counts as a
+   *  network failure (status 0). No limit by default. */
+  timeoutMs?: number;
   /** Asked once when the app wants a challenge; the request then goes again. */
   onCaptcha?: OnCaptcha;
   /** Custom fetch (tests, non-global-fetch runtimes). Defaults to `fetch`. */
@@ -90,6 +94,7 @@ export class HttpClient {
   private readonly timezone: string | undefined;
   private readonly hooks: RequestHooks | undefined;
   private readonly retry: ResolvedRetry;
+  private readonly timeoutMs: number | undefined;
   private readonly onCaptcha: OnCaptcha | undefined;
   private readonly fetchImpl: FetchLike;
 
@@ -100,6 +105,7 @@ export class HttpClient {
     this.timezone = opts.timezone;
     this.hooks = opts.hooks;
     this.retry = resolveRetry(opts.retry);
+    this.timeoutMs = opts.timeoutMs;
     this.onCaptcha = opts.onCaptcha;
     this.fetchImpl = opts.fetch ?? globalThis.fetch;
     if (!this.fetchImpl) {
@@ -151,7 +157,7 @@ export class HttpClient {
     if (this.appId) headers["X-Gateward-App-Id"] = this.appId;
     if (this.deviceId) headers["X-Gateward-Device-Id"] = this.deviceId;
     if (this.timezone) headers["X-Gateward-Timezone"] = this.timezone;
-    if (opts.bearer) headers["Authorization"] = `Bearer ${opts.bearer}`;
+    if (opts.bearer) headers.Authorization = `Bearer ${opts.bearer}`;
     if (opts.apiKey) headers["X-API-Key"] = opts.apiKey;
     if (opts.body !== undefined) headers["Content-Type"] = "application/json";
     Object.assign(headers, opts.headers);
@@ -160,25 +166,30 @@ export class HttpClient {
       method,
       headers,
       ...(opts.body !== undefined ? { body: JSON.stringify(opts.body) } : {}),
-      ...(opts.signal ? { signal: opts.signal } : {}),
     };
     const idempotent = IDEMPOTENT_METHODS.has(method.toUpperCase());
     // Called detached: browsers reject `fetch` invoked as a method.
     const { fetchImpl } = this;
+    const attemptOnce = async (signal: AbortSignal | undefined) => {
+      const res = await fetchImpl(url.toString(), signal ? { ...init, signal } : init);
+      return { res, parsed: await parseBody(res) };
+    };
 
     for (let attempt = 0; ; attempt++) {
       this.fire(this.hooks?.onRequest, { method, path });
 
-      let res: Response | undefined;
+      let answer: Awaited<ReturnType<typeof attemptOnce>> | undefined;
       let cause: unknown;
       try {
-        res = await fetchImpl(url.toString(), init);
+        answer = await withDeadline("waiting for an answer", attemptOnce, this.timeoutMs, opts.signal);
       } catch (e) {
+        // The caller gave up: not a failure to retry or report.
+        if (opts.signal?.aborted) throw abortError();
         cause = e;
       }
 
       // Network failure (status 0): retry only idempotent methods.
-      if (!res) {
+      if (!answer) {
         if (this.canRetry(0, idempotent, attempt)) {
           await this.waitBeforeRetry(method, path, attempt, 0, null, opts.signal);
           continue;
@@ -191,7 +202,7 @@ export class HttpClient {
         throw error;
       }
 
-      const parsed = await parseBody(res);
+      const { res, parsed } = answer;
       if (!res.ok) {
         const retryAfter = res.headers.get("retry-after");
         if (this.canRetry(res.status, idempotent, attempt, retryAfter)) {

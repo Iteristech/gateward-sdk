@@ -46,7 +46,7 @@ describe("getAppConfig", () => {
     expect(calls).toHaveLength(1);
     expect(calls[0]!.url).toBe(`${BASE}/v1/apps/current`);
     expect(calls[0]!.headers["x-gateward-app-id"]).toBe(APP);
-    expect(calls[0]!.headers["authorization"]).toBeUndefined();
+    expect(calls[0]!.headers.authorization).toBeUndefined();
     expect(a.environment).toBe("test");
     expect(b).toBe(a);
   });
@@ -58,6 +58,25 @@ describe("getAppConfig", () => {
     await Promise.all([auth.getAppConfig(), auth.getAppConfig()]);
 
     expect(calls).toHaveLength(1);
+  });
+
+  it("keeps the newest answer when a forced read overtakes another", async () => {
+    const answers: Array<(res: Response) => void> = [];
+    const fetch = (() => new Promise((done) => answers.push(done))) as unknown as typeof globalThis.fetch;
+    const auth = new GatewardAuth({ baseUrl: BASE, appId: APP, fetch });
+    const answer = (i: number, name: string) =>
+      answers[i]!(new Response(JSON.stringify({ ...(appConfig() as { json: object }).json, name })));
+
+    const slow = auth.getAppConfig();
+    const forced = auth.getAppConfig({ force: true });
+    answer(0, "old");
+    await slow;
+    const joined = auth.getAppConfig();
+    answer(1, "new");
+
+    expect(await joined).toBe(await forced);
+    expect((await auth.getAppConfig()).name).toBe("new");
+    expect(answers).toHaveLength(2);
   });
 });
 

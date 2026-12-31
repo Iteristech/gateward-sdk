@@ -1,7 +1,8 @@
 # Gateward SDK
 
 Orientación para agentes. Aquí no hay comandos ni código: el gate, el flujo de git y
-las reglas viven en [docs/DEVELOPMENT.md](./docs/DEVELOPMENT.md).
+el CI viven en [docs/DEVELOPMENT.md](./docs/DEVELOPMENT.md); las reglas de código, en
+[docs/CONVENTIONS.md](./docs/CONVENTIONS.md).
 
 ## Qué es
 
@@ -15,7 +16,7 @@ la superficie headless de acceso, listas y formularios. Lo de administración
 | Entrada | Fuente | Para qué |
 |---|---|---|
 | `@gateward/sdk` | `src/index.ts` | Cliente de navegador (`GatewardAuth`), sesión, storage, errores |
-| `@gateward/sdk/server` | `src/server.ts` | Backend: verificación de JWT, eventos, invitaciones, listas, formularios |
+| `@gateward/sdk/server` | `src/server.ts` y `src/server/` | Backend: verificación de JWT, eventos, invitaciones, listas, formularios |
 | `@gateward/sdk/react` | `src/react.ts` | Provider y hooks, sin JSX de UI |
 | `@gateward/sdk/next` | `src/next.ts` | Integración con Next.js |
 
@@ -32,6 +33,7 @@ la superficie headless de acceso, listas y formularios. Lo de administración
 - [README.md](./README.md): uso del SDK
 - [docs/README.md](./docs/README.md): índice y reglas de escritura
 - [docs/DEVELOPMENT.md](./docs/DEVELOPMENT.md): setup, gate, contrato, ramas, CI
+- [docs/CONVENTIONS.md](./docs/CONVENTIONS.md): reglas de código, API pública y seguridad
 - [docs/ARCHITECTURE/SESSION.md](./docs/ARCHITECTURE/SESSION.md): diseño de sesión y refresh
 - [docs/ARCHITECTURE/VERIFY.md](./docs/ARCHITECTURE/VERIFY.md): diseño de la verificación de tokens
 - [docs/GUIDES/MIGRATION.md](./docs/GUIDES/MIGRATION.md): integración desde otros patrones de auth

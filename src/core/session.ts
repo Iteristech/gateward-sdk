@@ -1,4 +1,4 @@
-import { HttpClient } from "./http.js";
+import type { HttpClient } from "./http.js";
 import { createAuthedFetch, type AuthedFetchOptions } from "./authed-fetch.js";
 import { GatewardError } from "./errors.js";
 import {
@@ -8,7 +8,7 @@ import {
 } from "./events.js";
 import { MemoryStorage, type TokenStorage, type TokenSet } from "./storage.js";
 import { withTabLock } from "./tab-lock.js";
-import { decodeClaims } from "../jwt/verify.js";
+import { decodeClaims } from "../jwt/decode.js";
 import type {
   FetchLike,
   GatewardClaims,
@@ -66,7 +66,7 @@ export abstract class AuthSession {
     this.http = http;
     this.storage = opts.storage ?? new MemoryStorage();
     this.refreshSkewSec = opts.refreshSkewSec ?? 30;
-    if (opts.syncTabs !== false) this.watchOtherTabs();
+    if (opts.syncTabs !== false) this.watchTabs();
   }
 
   /** Stop following other tabs. Only needed if the client outlives its use. */
@@ -75,8 +75,9 @@ export abstract class AuthSession {
     this.unsubscribeStorage = null;
   }
 
-  private watchOtherTabs(): void {
-    this.unsubscribeStorage =
+  /** Follow other tabs again after {@link dispose}. Safe to call twice. */
+  watchTabs(): void {
+    this.unsubscribeStorage ??=
       this.storage.subscribe?.((tokens, previous) => {
         this.dropUser();
         if (!tokens) {
@@ -310,18 +311,23 @@ export abstract class AuthSession {
     } = {},
   ): Promise<T> {
     const { retryOn401 = true, ...rest } = opts;
+    return this.withToken(
+      (bearer) => this.http.request<T>(method, path, { ...rest, bearer }),
+      retryOn401,
+    );
+  }
+
+  /** Runs `call` with the access token, and once more with a new one after a 401. */
+  protected async withToken<T>(
+    call: (bearer: string) => Promise<T>,
+    retryOn401 = true,
+  ): Promise<T> {
     const token = await this.getAccessToken();
     try {
-      return await this.http.request<T>(method, path, { ...rest, bearer: token });
+      return await call(token);
     } catch (err) {
-      if (retryOn401 && isUnauthorized(err)) {
-        const refreshed = await this.refreshIfStale(token);
-        return this.http.request<T>(method, path, {
-          ...rest,
-          bearer: refreshed.accessToken,
-        });
-      }
-      throw err;
+      if (!retryOn401 || !isUnauthorized(err)) throw err;
+      return call((await this.refreshIfStale(token)).accessToken);
     }
   }
 
@@ -387,14 +393,13 @@ export abstract class AuthSession {
 
     let tokens: TokenResponse;
     try {
-      tokens = await this.http.request<TokenResponse>("POST", "/v1/auth/refresh", {
-        body: { refresh_token: current.refreshToken },
-      });
+      tokens = await this.requestRefresh(current.refreshToken);
     } catch (err) {
-      if (!isUnauthorized(err)) throw err;
-      if (!exclusive) await new Promise((r) => setTimeout(r, RACE_SETTLE_MS));
+      const dead = isUnauthorized(err);
+      if (dead && !exclusive) await new Promise((r) => setTimeout(r, RACE_SETTLE_MS));
       const latest = await this.storage.get();
       if (latest && latest.refreshToken !== current.refreshToken) return latest;
+      if (!dead) throw err;
       // Dead refresh token: drop the session and say so, or the UI keeps
       // rendering an authenticated shell over nothing.
       if (latest) {
@@ -409,6 +414,22 @@ export abstract class AuthSession {
     if (isOtherSession(latest, tokens.access_token)) return latest;
     return this.persist(tokens, "token_refreshed");
   }
+
+  /** The Core may have rotated and only the answer got lost. It repeats that answer for 30 s;
+   *  later, or once another tab moved on, the old token looks stolen and ends the session. */
+  private async requestRefresh(refreshToken: string): Promise<TokenResponse> {
+    const ask = () =>
+      this.http.request<TokenResponse>("POST", "/v1/auth/refresh", {
+        body: { refresh_token: refreshToken },
+      });
+    try {
+      return await ask();
+    } catch (err) {
+      if (!isAnswerLost(err)) throw err;
+      if ((await this.storage.get())?.refreshToken !== refreshToken) throw err;
+      return ask();
+    }
+  }
 }
 
 function notAuthenticated(): GatewardError {
@@ -417,6 +438,10 @@ function notAuthenticated(): GatewardError {
 
 function isUnauthorized(err: unknown): boolean {
   return err instanceof GatewardError && err.status === 401;
+}
+
+function isAnswerLost(err: unknown): boolean {
+  return err instanceof GatewardError && [0, 502, 503, 504].includes(err.status);
 }
 
 /** True only when both tokens carry the claim and the values differ. */

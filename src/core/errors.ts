@@ -43,6 +43,21 @@ export class GatewardError extends Error {
       : undefined;
   }
 
+  /** Names the error when others share its status, e.g. `wrong_password`: a 401
+   *  that does not end the session. Needs Core 0.16.0. */
+  get code(): string | undefined {
+    const code = (this.body as { code?: unknown } | undefined)?.code;
+    return typeof code === "string" ? code : undefined;
+  }
+
+  /** The password was right, but this app asks for a stronger one than the
+   *  account has. A code is already in the owner's mailbox: finish with
+   *  `resetPassword`. */
+  get needsNewPassword(): boolean {
+    const error = (this.body as { error?: unknown } | undefined)?.error;
+    return this.status === 403 && error === "password_change_required";
+  }
+
   get isRateLimited(): boolean {
     return this.status === 429;
   }

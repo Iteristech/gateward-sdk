@@ -6,5 +6,6 @@ folders:
 root_allowed: [CLAUDE.md]
 files:
   DEVELOPMENT.md: setup, gate, contrato con el Core, ramas, PR y reglas de CI
+  CONVENTIONS.md: reglas de código, API pública y seguridad
   TASK_TODO.md: backlog activo
   TASK_COMPLETED/: tareas cerradas, un archivo AAMM.md por mes

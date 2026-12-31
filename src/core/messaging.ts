@@ -288,6 +288,10 @@ export interface BroadcastInput {
   variables?: Record<string, unknown>;
   subject?: string;
   text?: string;
+  /** Up to 200 characters you choose, one per send and per slice. Asking again
+   *  with it mails nobody twice, so a call that timed out is safe to repeat.
+   *  Needs Core 0.16.0: an older one ignores it. */
+  idempotencyKey?: string;
 }
 
 export interface BroadcastSliceInput extends BroadcastInput {
@@ -347,6 +351,7 @@ function postBroadcast(
       ...(input.text !== undefined ? { text: input.text } : {}),
       ...(input.limit !== undefined ? { limit: input.limit } : {}),
       ...(input.after !== undefined ? { after: input.after } : {}),
+      ...(input.idempotencyKey !== undefined ? { idempotency_key: input.idempotencyKey } : {}),
     },
   });
 }

@@ -17,8 +17,8 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** Two tabs over one storage, with ana signed in from tab `a`. `idle` is what
  *  15 minutes without use do to the pair, on both sides. */
-async function setup(opts: { idle?: boolean } = {}) {
-  const core = fakeCore();
+async function setup(opts: { idle?: boolean; grace?: boolean; timeoutMs?: number } = {}) {
+  const core = fakeCore(opts);
   const area = memoryArea();
   const events: AuthEvent[] = [];
   const tab = () =>
@@ -27,6 +27,7 @@ async function setup(opts: { idle?: boolean } = {}) {
       appId: "app-123",
       storage: createWebStorage(KEY, area),
       fetch: core.fetch,
+      ...(opts.timeoutMs ? { timeoutMs: opts.timeoutMs } : {}),
     });
   const [a, b] = [tab(), tab()];
   await a.login("ana", "pw");
@@ -44,6 +45,47 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.useRealTimers();
   vi.unstubAllGlobals();
+});
+
+describe("the lost answer of a refresh", () => {
+  it.each([
+    ["the connection drops", undefined, async () => { throw new TypeError("fetch failed"); }],
+    ["the time limit runs out", 40, () => sleep(120)],
+  ])("is asked for again when %s", async (_, timeoutMs, lose) => {
+    const { core, a, events, stored } = await setup({ idle: true, grace: true, ...(timeoutMs ? { timeoutMs } : {}) });
+    core.net.after = async () => {
+      core.net.after = async () => {};
+      await lose();
+    };
+    const token = await a.getAccessToken();
+    expect(token).toBe(stored()?.accessToken);
+    expect(core.count(REFRESH)).toBe(2);
+    expect([...core.sessions.values()][0]).toMatchObject({ status: "active", current: stored()?.refreshToken });
+    expect(events).not.toContain("session_expired");
+  });
+
+  it("is not asked for again when another tab renewed meanwhile", async () => {
+    vi.stubGlobal("navigator", {});
+    const { core, a, b, events, stored } = await setup({ idle: true });
+    core.net.before = async () => {
+      core.net.before = async () => {};
+      await b.getAccessToken();
+      throw new TypeError("fetch failed");
+    };
+    expect(await a.getAccessToken()).toBe(stored()?.accessToken);
+    expect(core.count(REFRESH)).toBe(2);
+    expect([...core.sessions.values()][0]).toMatchObject({ status: "active", current: stored()?.refreshToken });
+    expect(events).not.toContain("session_expired");
+  });
+
+  it("is asked for again only once, and the session stays", async () => {
+    const { core, a, events, stored } = await setup({ idle: true, grace: true });
+    core.net.before = async () => { throw new TypeError("fetch failed"); };
+    await expect(a.getAccessToken()).rejects.toMatchObject({ status: 0 });
+    expect(core.count(REFRESH)).toBe(2);
+    expect(stored()).not.toBeNull();
+    expect(events).toEqual([]);
+  });
 });
 
 describe("tabs sharing one session", () => {

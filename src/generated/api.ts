@@ -56,7 +56,7 @@ export interface paths {
          *     running and can accept connections. Does NOT check dependencies
          *     (Postgres/Redis) — a blip in a dependency should not restart the
          *     container, only deschedule it from the load balancer (readiness's job).
-         *     This is what the container HEALTHCHECK (Docker/Coolify) hits.
+         *     This is what the container HEALTHCHECK hits.
          */
         get: operations["health"];
         put?: never;
@@ -1361,8 +1361,8 @@ export interface paths {
          * SELF-DELETE-001: GDPR's right to erasure, and an App Store requirement for
          *     any app that ships to mobile. Until now only a platform admin could touch
          *     `account_status`, so a user had no way out on their own.
-         * @description Scope is the calling app: leaving tennispro does not delete you from
-         *     newbase. The identity itself is only anonymized once no membership is left
+         * @description Scope is the calling app: leaving one does not delete you from
+         *     another. The identity itself is only anonymized once no membership is left
          *     anywhere in its identity_pool.
          *
          *     Soft delete, not `DELETE FROM users`: `events` references the user, and
@@ -2417,6 +2417,12 @@ export interface components {
              */
             after?: string | null;
             /**
+             * @description Up to 200 characters you choose, one per send. Asking again with it answers what the first
+             *     time did and mails nobody twice, so a request that timed out is safe to repeat. Use another
+             *     one for each slice.
+             */
+            idempotency_key?: string | null;
+            /**
              * Format: int64
              * @description Sends to this many people at most, 1 to 5000. Without it, a list with more
              *     than 5000 answers 400 instead of reaching only some of them.
@@ -2774,6 +2780,11 @@ export interface components {
             secret: string;
         };
         ErrorResponse: {
+            /**
+             * @description Set where a client has to tell this error from others of the same status: `wrong_password`
+             *     is a 401 that does not end the session.
+             */
+            code?: string | null;
             /** @description What went wrong. Safe to show to whoever integrates, not written for end users. */
             error: string;
             /** @description One reason per field, in a form submission. */
@@ -2901,7 +2912,8 @@ export interface components {
             error?: string | null;
             /**
              * @description `imported` (new identity), `linked` (identity already in the pool, got
-             *     a membership in this app), `skipped` (already a member), `failed`.
+             *     a membership in this app), `skipped` (already a member), `failed`. With
+             *     an API key of an app that shares its identity pool, only the last two.
              */
             outcome: string;
             /** Format: uuid */
@@ -2912,9 +2924,7 @@ export interface components {
             email: string;
             /**
              * @description Imported users come from a system where they already existed, so it
-             *     defaults to `true`. An API key of an app that shares its identity pool
-             *     cannot vouch for an address: there it defaults to `false`, and `true`
-             *     fails the row.
+             *     defaults to `true`.
              */
             email_verified?: boolean | null;
             /** @description Written to the membership's `local_metadata` (name, tier, legacy id). */
@@ -2994,6 +3004,8 @@ export interface components {
             crv: string;
             kid: string;
             kty: string;
+            /** @description Always `sig`: some verifiers skip a key that does not say what it is for. */
+            use: string;
             x: string;
             y: string;
         };
@@ -3004,7 +3016,7 @@ export interface components {
          * @description LAUNCH-001: something to fix before real people sign up.
          * @enum {string}
          */
-        LaunchCheck: "secrets_key_missing" | "issuer_not_https" | "proxy_not_trusted" | "admins_without_second_factor" | "platform_email_missing" | "single_admin" | "dashboard_url_missing" | "leaked_passwords_allowed" | "app_email_missing" | "app_email_failing" | "insecure_address" | "email_not_verified" | "weak_passwords" | "signup_without_captcha";
+        LaunchCheck: "secrets_key_missing" | "secrets_unreadable" | "issuer_not_https" | "proxy_not_trusted" | "admins_without_second_factor" | "platform_email_missing" | "single_admin" | "dashboard_url_missing" | "leaked_passwords_allowed" | "app_email_missing" | "app_email_failing" | "insecure_address" | "email_not_verified" | "weak_passwords" | "signup_without_captcha";
         LaunchCheckApp: {
             /** Format: uuid */
             ecosystem_id: string;
@@ -3486,6 +3498,11 @@ export interface components {
             status: string;
         };
         Readiness: {
+            /**
+             * @description Loops of this replica that broke in the last minutes and are being started again, such
+             *     as `webhooks`. It keeps serving, so they do not make it `degraded`.
+             */
+            broken: string[];
             /** @description `ok` or `down`. */
             db: string;
             /** @description `ok` or `down`. */
@@ -3687,7 +3704,10 @@ export interface components {
          * @description The 403 of a sign-in. `error` is `mfa_required` when the password was right and a
          *     second factor is owed, and only then are the next two present. It is
          *     `captcha_required` when the app asks for a challenge first, and `email_code_required` when
-         *     the sign-in looks like someone else's and a code was mailed to the owner.
+         *     a code was mailed to the owner: the sign-in looks like someone else's, or a second factor is
+         *     about to be set up for the first time. With `password_change_required` the password was right but
+         *     falls short of what this app, which the person joined later, asks for: the code that sets another
+         *     one is in their mailbox, for `/v1/auth/reset-password`.
          */
         SignInRefused: {
             captcha?: null | components["schemas"]["CaptchaChallenge"];
@@ -3887,8 +3907,8 @@ export interface components {
             description?: string | null;
             event_types?: string[] | null;
             /**
-             * @description `active` or `disabled`. Disabling stops the fan-out without losing the
-             *     endpoint's history.
+             * @description `active` or `disabled`. Disabling also drops what was waiting to go out; the log of
+             *     deliveries stays.
              */
             status?: string | null;
             url?: string | null;
@@ -4116,7 +4136,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description No `accounts:moderate`, or called from a web page */
+            /** @description No `accounts:read` nor `accounts:moderate`, or called from a web page */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -5060,7 +5080,7 @@ export interface operations {
                     "application/json": components["schemas"]["UserSummary"][];
                 };
             };
-            /** @description Not platform admin nor `accounts:moderate`, or another pool than the key's */
+            /** @description Not platform admin, `accounts:read` nor `accounts:moderate`, or another pool than the key's */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -5129,6 +5149,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            /** @description More than 60 calls a minute for this app */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     get_user: {
@@ -5152,7 +5181,7 @@ export interface operations {
                     "application/json": components["schemas"]["UserSummary"];
                 };
             };
-            /** @description Not platform admin nor `accounts:moderate` */
+            /** @description Not platform admin, `accounts:read` nor `accounts:moderate` */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -5525,7 +5554,7 @@ export interface operations {
                     "application/json": components["schemas"]["StatusChange"][];
                 };
             };
-            /** @description Not platform admin nor `accounts:moderate` */
+            /** @description Not platform admin, `accounts:read` nor `accounts:moderate` */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -6214,7 +6243,7 @@ export interface operations {
             };
             cookie?: never;
         };
-        /** @description The provider's own payload: Resend (Svix-signed) or, for the http kind, `{type, email, permanent}` signed in `X-Gateward-Signature` */
+        /** @description The provider's own payload: Resend (Svix-signed) or, for the http kind, `{type, email, permanent}` signed in `X-Gateward-Signature` over `{timestamp}.{body}`, with the Unix time in `X-Gateward-Timestamp` */
         requestBody: {
             content: {
                 "application/json": string;
@@ -6424,7 +6453,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Not platform admin, and no forms:manage on this app */
+            /** @description Not platform admin, and no forms:manage on this app. A key that adds addresses to `notify_team` also needs notifications:send */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -7126,6 +7155,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            /** @description `idempotency_key` was used for a broadcast with other content */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description The app's daily recipient cap would be exceeded */
             429: {
                 headers: {
@@ -7648,7 +7686,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description More than 120 notifications a minute for this app */
+            /** @description More than 120 notifications a minute for this app, or 30 an hour for this address */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -7802,7 +7840,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Address suppressed; only its hash is kept */
+            /** @description Address suppressed; only its hash is kept. `reason` is the one in force: `manual` does not replace a bounce nor a complaint */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -7874,6 +7912,15 @@ export interface operations {
             };
             /** @description That address was not suppressed */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description It bounced or complained: only a platform admin can lift that */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8737,7 +8784,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Service accounts have no password */
+            /** @description Service accounts have no password, and a doubtful sign-in cannot change it */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -8786,7 +8833,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Service accounts, a session not scoped to an app, or a blocked account */
+            /** @description Service accounts, a session not scoped to an app, a doubtful sign-in, or a blocked account */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -8903,7 +8950,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Email not verified, a second factor is owed, or the app asks for a challenge after a few tries */
+            /** @description Email not verified, a second factor is owed, the app asks for a challenge after a few tries, or `password_change_required` */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -9173,6 +9220,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            /** @description An API key, or a session without an app */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     set_my_subscription: {
@@ -9211,6 +9267,15 @@ export interface operations {
             };
             /** @description Not authenticated */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description An API key, or a session without an app */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
