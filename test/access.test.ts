@@ -137,16 +137,17 @@ describe("contact forms", () => {
     const { auth, calls } = client([
       { json: { ...(tokens() as { json: object }).json, expires_in: 0 } },
       { status: 503, json: { error: "down" } },
+      { status: 503, json: { error: "down" } },
       { status: 401, json: { error: "unauthorized" } },
       { status: 202, json: {} },
     ]);
     await auth.login("ana@app.com", "pw");
     await expect(auth.submitForm("contact", { message: "hi" })).rejects.toMatchObject({ status: 503 });
-    expect(calls).toHaveLength(2);
+    expect(calls).toHaveLength(3);
 
     await auth.submitForm("contact", { message: "hi" });
-    expect(calls[3]!.url).toBe(`${BASE}/v1/forms/contact/submissions`);
-    expect(calls[3]!.headers.authorization).toBeUndefined();
+    expect(calls[4]!.url).toBe(`${BASE}/v1/forms/contact/submissions`);
+    expect(calls[4]!.headers.authorization).toBeUndefined();
   });
 
   it("exposes every failing field on the error", async () => {

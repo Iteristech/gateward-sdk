@@ -6,11 +6,14 @@ interface FakeSession {
   status: "active" | "revoked" | "compromised";
   current: string;
   previous?: string;
+  /** What the last rotation answered. */
+  answer?: object;
 }
 
 /** The Core's session rules, in memory: a refresh token works once, reusing it
- *  kills the session, and logout wants an access token that is still valid. */
-export function fakeCore() {
+ *  kills the session, and logout wants an access token that is still valid.
+ *  With `grace`, the token just rotated gets its answer again, as in the first 30 s. */
+export function fakeCore({ grace = false } = {}) {
   const sessions = new Map<string, FakeSession>();
   const access = new Map<string, string>();
   const calls: string[] = [];
@@ -28,7 +31,8 @@ export function fakeCore() {
     const exp = Math.floor(Date.now() / 1000) + 900;
     const token = fakeAccessToken(exp, [s.current], { sub: s.sub, session_id: id });
     access.set(token, id);
-    return { access_token: token, refresh_token: s.current, token_type: "Bearer", expires_in: 900 };
+    s.answer = { access_token: token, refresh_token: s.current, token_type: "Bearer", expires_in: 900 };
+    return s.answer;
   };
 
   const answer = (path: string, body: Record<string, string>, bearer: string) => {
@@ -41,7 +45,9 @@ export function fakeCore() {
       for (const [id, s] of sessions) {
         if (s.status !== "active") continue;
         if (s.current === body.refresh_token) return issue(id);
-        if (s.previous === body.refresh_token) s.status = "compromised";
+        if (s.previous !== body.refresh_token) continue;
+        if (grace) return s.answer;
+        s.status = "compromised";
       }
       return null;
     }

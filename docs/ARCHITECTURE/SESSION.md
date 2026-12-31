@@ -160,8 +160,9 @@ Lo que el lock no cubre:
   bueno y la sesión no se borra. El Core sí pudo ver el token repetido.
 - **Una pestaña que no suelta el lock** (petición colgada) no bloquea a las demás: a los 10 s
   siguen sin él.
-- **La respuesta perdida de un refresh** no se resuelve en el cliente: el par nuevo existe
-  solo en el Core. Necesita una ventana de gracia allá.
+- **La respuesta perdida de un refresh** (la red se corta, vence `timeoutMs`, o contesta 502, 503 o 504): el Core pudo
+  rotar y el par nuevo existe solo allá. Durante 30 s repite esa misma respuesta, así que el SDK la pide otra vez, una
+  sola. Si tampoco llega, el par viejo se queda guardado y sirve hasta que pasen esos 30 s; después, usarlo cierra la sesión.
 
 El par se relee también antes de guardar. Si la sesión se cerró mientras el refresh estaba en
 vuelo, la respuesta se descarta: guardarla resucitaría la sesión. Y un reintento tras 401 se
