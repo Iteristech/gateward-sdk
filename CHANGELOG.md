@@ -28,6 +28,10 @@ que el SDK expone es `minor`; cambiar la firma de un método existente es
 - Cancelar una petición de `HttpClient` da siempre `AbortError`, sin reintentos ni `onError`. Una respuesta que se corta a la mitad cuenta como
   fallo de red.
 - `getAppConfig({ force: true })` podía terminar con la respuesta vieja si otra lectura seguía en curso.
+- Una respuesta de llaves sin ninguna llave ya no sustituye a las que se conocían. `verifyToken(token, "")` o con una lista vacía falla, en
+  vez de usar la app del cliente sin decirlo.
+- Una sesión guardada sin fecha de vencimiento cuenta como que no hay sesión.
+- `turnstile()` rechaza si el reto vence sin respuesta, y vuelve a intentar la carga si el script llegó vacío.
 - En React, al terminar la sesión no quedan en pantalla el reto del segundo factor, el del correo ni el último error. Los códigos de
   recuperación siguen ahí si la sesión venció, porque no se vuelven a mostrar.
 

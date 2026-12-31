@@ -73,7 +73,8 @@ export class JwtVerifier {
     expect: string | string[] | VerifyTokenOptions = {},
   ): Promise<GatewardClaims> {
     const { audience, requireMfa } = asOptions(expect);
-    const expected = audience?.length ? audience : this.audience;
+    // An empty one was meant to say something: it never falls back to the default.
+    const expected = audience ?? this.audience;
     if (!expected?.length) {
       throw new Error(
         "no audience to verify against: pass one, or configure the app id. " +

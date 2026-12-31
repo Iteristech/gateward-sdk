@@ -76,7 +76,10 @@ export class JwksCache {
     const { fetch, url } = this.opts;
     const res = await fetch(url, signal ? { signal } : {});
     if (!res.ok) throw new Error(`failed to fetch JWKS (${res.status}) from ${url}`);
-    const keySet = createLocalJWKSet((await res.json()) as JSONWebKeySet);
+    const jwks = (await res.json()) as JSONWebKeySet;
+    // Kept as an answer, it would refuse every token until it expired.
+    if (jwks?.keys?.length === 0) throw new Error(`no keys in the JWKS from ${url}`);
+    const keySet = createLocalJWKSet(jwks);
     this.cached = { keySet, fetchedAt: Date.now() };
     return keySet;
   }
