@@ -9,6 +9,10 @@ que el SDK expone es `minor`; cambiar la firma de un método existente es
 
 ## [Unreleased]
 
+### Agregado
+
+- `authedRequest` acepta `signal`: cancela la petición y sus reintentos, y termina con un `AbortError`.
+
 ### Cambiado
 
 - Contrato al día con el Core 0.17.0: las apps de una persona (`GET /v1/admin/users/{id}/apps`) y el filtro `owner_id` de las API keys. Solo

@@ -304,6 +304,8 @@ export abstract class AuthSession {
     opts: {
       body?: unknown;
       query?: Record<string, unknown>;
+      /** Cancels the request and its retries: it rejects with an `AbortError`. */
+      signal?: AbortSignal;
       /** Skip the refresh-and-retry. Required on endpoints where a 401 also
        *  means "wrong password" — retrying can't tell the two apart and would
        *  replay the attempt against the rate limit. */

@@ -117,6 +117,24 @@ describe("GatewardAuth", () => {
     expect(calls.map((c) => c.url)).toContain(`${BASE}/v1/auth/refresh`);
   });
 
+  it("authedRequest stops when its signal fires, and does not refresh", async () => {
+    const { fetch, calls } = stubFetch([tokenResponse(future())]);
+    const waiting = (url: string, init?: RequestInit) => {
+      if (!url.endsWith("/v1/events")) return fetch(url, init);
+      return new Promise<Response>((_, fail) =>
+        init?.signal?.addEventListener("abort", () => fail(init.signal?.reason)),
+      );
+    };
+    const auth = new GatewardAuth({ baseUrl: BASE, appId: APP, retry: true, fetch: waiting as typeof fetch });
+    await auth.login("a@b.co", "pw");
+    const abort = new AbortController();
+    const asked = auth.authedRequest("GET", "/v1/events", { signal: abort.signal });
+    setTimeout(() => abort.abort());
+
+    await expect(asked).rejects.toMatchObject({ name: "AbortError" });
+    expect(calls).toHaveLength(1);
+  });
+
   it("listMyApps asks for the apps of the caller", async () => {
     const apps = [{ app_id: APP, name: "Shop", role: "member", status: "active", is_current: true }];
     const { fetch, calls } = stubFetch([tokenResponse(future()), { json: apps }]);
