@@ -37,7 +37,7 @@ async function setup(opts: { idle?: boolean; grace?: boolean; timeoutMs?: number
     core.expireAccess();
     area.setItem(KEY, JSON.stringify({ ...stored(), expiresAt: 0 }));
   }
-  return { core, a, b, events, stored };
+  return { core, a, b, area, events, stored };
 }
 
 beforeEach(() => vi.stubGlobal("navigator", { locks: fakeLocks() }));
@@ -76,6 +76,16 @@ describe("the lost answer of a refresh", () => {
     expect(core.count(REFRESH)).toBe(2);
     expect([...core.sessions.values()][0]).toMatchObject({ status: "active", current: stored()?.refreshToken });
     expect(events).not.toContain("session_expired");
+  });
+
+  it("says there is no session when another tab signed out meanwhile", async () => {
+    const { core, a, area } = await setup({ idle: true });
+    core.net.before = async () => {
+      area.removeItem(KEY);
+      throw new TypeError("fetch failed");
+    };
+    await expect(a.getAccessToken()).rejects.toMatchObject({ status: 401 });
+    expect(core.count(REFRESH)).toBe(1);
   });
 
   it("is asked for again only once, and the session stays", async () => {
