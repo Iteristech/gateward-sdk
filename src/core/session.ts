@@ -395,10 +395,11 @@ export abstract class AuthSession {
     try {
       tokens = await this.requestRefresh(current.refreshToken);
     } catch (err) {
-      if (!isUnauthorized(err)) throw err;
-      if (!exclusive) await new Promise((r) => setTimeout(r, RACE_SETTLE_MS));
+      const dead = isUnauthorized(err);
+      if (dead && !exclusive) await new Promise((r) => setTimeout(r, RACE_SETTLE_MS));
       const latest = await this.storage.get();
       if (latest && latest.refreshToken !== current.refreshToken) return latest;
+      if (!dead) throw err;
       // Dead refresh token: drop the session and say so, or the UI keeps
       // rendering an authenticated shell over nothing.
       if (latest) {
@@ -415,7 +416,7 @@ export abstract class AuthSession {
   }
 
   /** The Core may have rotated and only the answer got lost. It repeats that answer for 30 s;
-   *  later, the old token looks stolen and ends the session. */
+   *  later, or once another tab moved on, the old token looks stolen and ends the session. */
   private async requestRefresh(refreshToken: string): Promise<TokenResponse> {
     const ask = () =>
       this.http.request<TokenResponse>("POST", "/v1/auth/refresh", {
@@ -425,6 +426,7 @@ export abstract class AuthSession {
       return await ask();
     } catch (err) {
       if (!isAnswerLost(err)) throw err;
+      if ((await this.storage.get())?.refreshToken !== refreshToken) throw err;
       return ask();
     }
   }
