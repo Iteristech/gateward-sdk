@@ -5,6 +5,9 @@ on:
     branches: [main, stg, prod]
   pull_request:
 
+permissions:
+  contents: read
+
 # A newer push to the same PR cancels the run it made obsolete; main keeps
 # every run. Strongback holds a couple of runner slots per repo, so the two
 # matrix legs may run one after the other.
@@ -26,6 +29,8 @@ jobs:
         node: [20, 22]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
         with:
           version: 10
