@@ -1,12 +1,8 @@
 import { afterEach, describe, it, expect, vi } from "vitest";
 import { generateKeyPair, exportJWK, SignJWT, type JWK } from "jose";
-import {
-  JwtVerifier,
-  decodeClaims,
-  type FetchLike,
-  type VerifyOptions,
-} from "../src/index.js";
-import { GatewardServer } from "../src/server.js";
+import * as browser from "../src/index.js";
+import { decodeClaims, type FetchLike } from "../src/index.js";
+import { GatewardServer, JwtVerifier, type VerifyOptions } from "../src/server.js";
 
 const BASE = "https://core.test";
 const ISSUER = "https://core.test";
@@ -41,6 +37,10 @@ async function withKeys() {
 }
 
 describe("JwtVerifier", () => {
+  it("stays out of the browser entry", () => {
+    expect(browser).not.toHaveProperty("JwtVerifier");
+  });
+
   it("verifies a valid ES256 token and returns claims", async () => {
     const { sign, fetch } = await withKeys();
     const token = await sign({

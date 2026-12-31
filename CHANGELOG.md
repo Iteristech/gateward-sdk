@@ -9,6 +9,13 @@ que el SDK expone es `minor`; cambiar la firma de un método existente es
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-31
+
+### Cambiado
+
+- **Rompe:** `JwtVerifier`, `VerifyOptions` y `VerifyTokenOptions` se importan de `@gateward/sdk/server` y ya no de `@gateward/sdk`. Verificar
+  tokens es cosa del backend, y así ese código no llega al navegador: la entrada principal pesa 4.9 kB menos sin comprimir.
+
 ## [0.10.0] - 2026-12-30
 
 ### Agregado
