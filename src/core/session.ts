@@ -304,6 +304,8 @@ export abstract class AuthSession {
     opts: {
       body?: unknown;
       query?: Record<string, unknown>;
+      /** Cancels the request and its retries: it rejects with an `AbortError`. */
+      signal?: AbortSignal;
       /** Skip the refresh-and-retry. Required on endpoints where a 401 also
        *  means "wrong password" — retrying can't tell the two apart and would
        *  replay the attempt against the rate limit. */
@@ -399,13 +401,12 @@ export abstract class AuthSession {
       if (dead && !exclusive) await new Promise((r) => setTimeout(r, RACE_SETTLE_MS));
       const latest = await this.storage.get();
       if (latest && latest.refreshToken !== current.refreshToken) return latest;
+      if (!latest) throw notAuthenticated();
       if (!dead) throw err;
       // Dead refresh token: drop the session and say so, or the UI keeps
       // rendering an authenticated shell over nothing.
-      if (latest) {
-        await this.storage.clear();
-        if (!this.signingOut) this.forget("session_expired");
-      }
+      await this.storage.clear();
+      if (!this.signingOut) this.forget("session_expired");
       throw err;
     }
 

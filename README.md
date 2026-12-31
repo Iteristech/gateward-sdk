@@ -28,7 +28,7 @@ Cada tag `vX.Y.Z` crea un GitHub Release con el tarball ya compilado. Se instala
 URL, sin clonar ni compilar:
 
 ```bash
-pnpm add https://github.com/Iteristech/gateward-sdk/releases/download/v0.9.0/gateward-sdk-0.9.0.tgz
+pnpm add https://github.com/Iteristech/gateward-sdk/releases/download/v0.10.0/gateward-sdk-0.10.0.tgz
 ```
 
 Para desarrollar el SDK junto a una app, el repo clonado al lado, como hacen el dashboard y el demo:
@@ -546,7 +546,8 @@ Los ids que pasas a los métodos se codifican en la ruta; `"."` y `".."` lanzan.
 Las operaciones de platform_admin (ecosystems, usuarios, api keys, todos los eventos) **no
 están en este SDK** — son del dashboard admin. Se construyen extendiendo el primitivo
 `AuthSession` que este paquete exporta (trae el ciclo de tokens: refresh automático
-single-flight, reintento 401, storage) y llamando `authedRequest(method, path, opts)`.
+single-flight, reintento 401, storage) y llamando `authedRequest(method, path, opts)`, que acepta un
+`signal` para cancelar.
 Ver el módulo `src/lib/gateward/` del repo `gateward-dashboard`.
 
 > El browser hablando cross-origin con el Core necesita CORS: configura
