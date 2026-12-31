@@ -162,7 +162,7 @@ Lo que el lock no cubre:
   siguen sin él.
 - **La respuesta perdida de un refresh** (la red se corta, vence `timeoutMs`, o contesta 502, 503 o 504): el Core pudo
   rotar y el par nuevo existe solo allá. Durante 30 s repite esa misma respuesta, así que el SDK la pide otra vez, una
-  sola. Si tampoco llega, el par viejo se queda guardado y sirve hasta que pasen esos 30 s; después, usarlo cierra la sesión.
+  sola, y solo si nadie cambió el par guardado: si otra pestaña ya renovó, usa ese. Si tampoco llega, el par viejo se queda guardado y sirve hasta que pasen esos 30 s; después, usarlo cierra la sesión.
 
 El par se relee también antes de guardar. Si la sesión se cerró mientras el refresh estaba en
 vuelo, la respuesta se descarta: guardarla resucitaría la sesión. Y un reintento tras 401 se
