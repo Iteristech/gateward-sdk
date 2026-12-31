@@ -210,6 +210,29 @@ describe("audience", () => {
     });
   });
 
+  it("is checked with the keys and the patience the server client was given", async () => {
+    const { fetch, sign, at } = await endpoint();
+    const urls: string[] = [];
+    const server = new GatewardServer({
+      baseUrl: "https://inside.test",
+      apiKey: "k",
+      appId: "app-123",
+      fetch: (url, init) => {
+        urls.push(String(url));
+        return fetch(url, init);
+      },
+      verify: { jwksUrl: "https://cdn.test/keys.json", cacheMaxAgeSec: 60, clockToleranceSec: 0 },
+    });
+    const token = await sign();
+    await server.verifyToken(token);
+    at(59);
+    await server.verifyToken(token);
+    expect(urls).toEqual(["https://cdn.test/keys.json"]);
+    at(61);
+    await server.verifyToken(token);
+    expect(urls).toHaveLength(2);
+  });
+
   it("is required when there is no app to default to", async () => {
     const { fetch, sign } = await endpoint();
     const server = new GatewardServer({ baseUrl: BASE, apiKey: "k", fetch });

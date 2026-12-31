@@ -9,6 +9,7 @@
 | Carpeta / archivo | Contenido |
 |---|---|
 | `DEVELOPMENT.md` | Setup, gate, contrato con el Core, ramas, PR y reglas de CI |
+| `CONVENTIONS.md` | Reglas de código, API pública y seguridad |
 | `ARCHITECTURE/` | Decisiones de diseño del SDK (sesión, refresh, storage, SSR) |
 | `GUIDES/` | Migración desde otros patrones de auth, política de releases — solo lo no obvio |
 | `TASK_TODO.md` | Backlog activo del SDK |
@@ -28,6 +29,7 @@ control-plane.
 | Documento | Para qué |
 |---|---|
 | [DEVELOPMENT.md](./DEVELOPMENT.md) | Setup, gate, contrato, ramas y CI |
+| [CONVENTIONS.md](./CONVENTIONS.md) | Reglas de código, API pública y seguridad |
 | [ARCHITECTURE/SESSION.md](./ARCHITECTURE/SESSION.md) | Diseño de sesión, refresh, cookie marcadora y sync entre pestañas |
 | [ARCHITECTURE/VERIFY.md](./ARCHITECTURE/VERIFY.md) | Verificación de tokens: audiencia, issuer y cache del JWKS |
 | [GUIDES/MIGRATION.md](./GUIDES/MIGRATION.md) | Migrar una app desde otros patrones de auth |

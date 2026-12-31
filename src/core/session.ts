@@ -1,4 +1,4 @@
-import { HttpClient } from "./http.js";
+import type { HttpClient } from "./http.js";
 import { createAuthedFetch, type AuthedFetchOptions } from "./authed-fetch.js";
 import { GatewardError } from "./errors.js";
 import {
@@ -8,7 +8,7 @@ import {
 } from "./events.js";
 import { MemoryStorage, type TokenStorage, type TokenSet } from "./storage.js";
 import { withTabLock } from "./tab-lock.js";
-import { decodeClaims } from "../jwt/verify.js";
+import { decodeClaims } from "../jwt/decode.js";
 import type {
   FetchLike,
   GatewardClaims,

@@ -517,7 +517,8 @@ es opcional y no se deduce de `baseUrl`; pásalo si conoces el `JWT_ISSUER` de t
 
 La verificación descarga el JWKS (`/.well-known/jwks.json`) y lo cachea 1 h, igual que el
 `Cache-Control` del Core. Un `kid` desconocido (rotación de claves) lo vuelve a pedir, como mucho
-una vez cada 30 s. Si el Core no responde, sigue con las últimas llaves hasta 24 h. Detalle en
+una vez cada 30 s. Si el Core no responde, sigue con las últimas llaves hasta 24 h. `verify` cambia esos tiempos o de dónde salen las llaves:
+`new GatewardServer({ …, verify: { jwksUrl, cacheMaxAgeSec: 600 } })`. Detalle en
 [`docs/ARCHITECTURE/VERIFY.md`](./docs/ARCHITECTURE/VERIFY.md).
 
 Los ids que pasas a los métodos se codifican en la ruta; `"."` y `".."` lanzan.

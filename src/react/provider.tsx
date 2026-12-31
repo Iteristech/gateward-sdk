@@ -40,6 +40,7 @@ export function GatewardProvider({
   config,
   onSessionExpired,
 }: GatewardProviderProps) {
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a `config` written inline is a new object in every render
   const client = useMemo(() => {
     if (injected) return injected;
     // Other tabs are followed below: React may throw this render away, and its

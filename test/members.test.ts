@@ -114,7 +114,7 @@ describe("GatewardAuth members", () => {
     await auth.listMembers();
 
     expect(calls[1]!.url).toBe(`${BASE}/v1/apps/${APP}/members`);
-    expect(calls[1]!.headers["authorization"]).toMatch(/^Bearer /);
+    expect(calls[1]!.headers.authorization).toMatch(/^Bearer /);
   });
 
   /// Scopes are only re-derived at refresh, so changing your own role would
@@ -184,6 +184,6 @@ describe("GatewardAuth members", () => {
     expect(calls).toHaveLength(4);
     expect(calls[2]!.url).toBe(`${BASE}/v1/auth/refresh`);
     expect(calls[3]).toMatchObject({ url: calls[1]!.url, method: calls[1]!.method, body: calls[1]!.body });
-    expect(calls[3]!.headers["authorization"]).toBe(`Bearer ${renewed}`);
+    expect(calls[3]!.headers.authorization).toBe(`Bearer ${renewed}`);
   });
 });

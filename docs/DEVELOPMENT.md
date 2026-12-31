@@ -4,7 +4,7 @@ Setup, gate, contrato y flujo de trabajo. Uso del paquete en el [README](../READ
 
 ## Setup
 
-Node 20 o 22 (el campo `engines` dice `>=18`, pero CI solo prueba 20 y 22) y pnpm 10.
+Node 20 o 22, los dos que prueba CI, y pnpm 10.
 
 ```bash
 pnpm install --frozen-lockfile
@@ -13,10 +13,11 @@ pnpm install --frozen-lockfile
 ## Gate
 
 Lo mismo que corre CI en `.github/workflows/ci.yml`, en este orden. Ejecutado el
-2026-12-27 sobre la 0.8.0: los tres pasaron, 253 tests en 21 archivos.
+2026-12-30 en Node 22: los cuatro pasaron.
 
 ```bash
 pnpm typecheck
+pnpm lint
 pnpm test
 pnpm build
 ```
@@ -65,11 +66,9 @@ las sesiones de una app, que son de administración. Regenerar no es por sí sol
 - `main` no despliega. `stg` y `prod` solo se mueven con un PR de promoción (`main` a `stg`, luego `stg` a `prod`) con merge commit, nunca squash: el historial de cada rama tiene que seguir siendo ancestro de la siguiente.
 - Commits en el estilo del historial (`feat:`, `fix:`, `docs:`, `ci:`, `test:`).
 
-## Tamaño de archivos
+## Reglas de código
 
-Entre 400 y 500 líneas por archivo como tope. Si un archivo se acerca, se parte por
-responsabilidad, como ya se hizo en `src/core/` (`access.ts`, `messaging.ts`, `forms.ts`).
-`src/generated/api.ts` está exento: es generado.
+Están en [CONVENTIONS.md](./CONVENTIONS.md).
 
 ## CI en repo público
 

@@ -157,7 +157,7 @@ export class HttpClient {
     if (this.appId) headers["X-Gateward-App-Id"] = this.appId;
     if (this.deviceId) headers["X-Gateward-Device-Id"] = this.deviceId;
     if (this.timezone) headers["X-Gateward-Timezone"] = this.timezone;
-    if (opts.bearer) headers["Authorization"] = `Bearer ${opts.bearer}`;
+    if (opts.bearer) headers.Authorization = `Bearer ${opts.bearer}`;
     if (opts.apiKey) headers["X-API-Key"] = opts.apiKey;
     if (opts.body !== undefined) headers["Content-Type"] = "application/json";
     Object.assign(headers, opts.headers);
