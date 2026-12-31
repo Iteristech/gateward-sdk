@@ -1,0 +1,28 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "files": { "includes": ["src/**", "test/**", "*.ts", "!src/generated"] },
+  "formatter": { "enabled": false },
+  "assist": { "enabled": false },
+  "linter": {
+    "rules": {
+      "preset": "recommended",
+      "complexity": { "noThisInStatic": "off" }
+    }
+  },
+  "overrides": [
+    {
+      "includes": ["src/core/session-marker.ts", "test/**"],
+      "linter": { "rules": { "suspicious": { "noDocumentCookie": "off" } } }
+    },
+    {
+      "includes": ["test/**"],
+      "linter": {
+        "rules": {
+          "a11y": { "useButtonType": "off" },
+          "correctness": { "noChildrenProp": "off", "noComponentHookFactories": "off" },
+          "style": { "noNonNullAssertion": "off" }
+        }
+      }
+    }
+  ]
+}

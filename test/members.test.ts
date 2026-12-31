@@ -114,7 +114,7 @@ describe("GatewardAuth members", () => {
     await auth.listMembers();
 
     expect(calls[1]!.url).toBe(`${BASE}/v1/apps/${APP}/members`);
-    expect(calls[1]!.headers["authorization"]).toMatch(/^Bearer /);
+    expect(calls[1]!.headers.authorization).toMatch(/^Bearer /);
   });
 
   /// Scopes are only re-derived at refresh, so changing your own role would
@@ -161,5 +161,29 @@ describe("GatewardAuth members", () => {
     await auth.setMemberRole("user-2", "app_admin");
 
     expect(calls.map((c) => c.url)).not.toContain(`${BASE}/v1/auth/refresh`);
+  });
+
+  it.each<[string, (auth: GatewardAuth) => Promise<unknown>]>([
+    ["listMembers", (auth) => auth.listMembers()],
+    ["getMember", (auth) => auth.getMember("user-2")],
+    ["setMemberRole", (auth) => auth.setMemberRole("user-2", "member")],
+  ])("%s renews a refused token and asks again, once", async (_, ask) => {
+    const renewed = fakeAccessToken(future(), ["renewed"]);
+    const refused = { status: 401, json: { error: "unauthorized" } };
+    const { fetch, calls } = stubFetch([
+      tokenResponse(),
+      refused,
+      { json: { access_token: renewed, refresh_token: "refresh-2", token_type: "Bearer", expires_in: 900 } },
+      refused,
+    ]);
+    const auth = new GatewardAuth({ baseUrl: BASE, appId: APP, fetch });
+    await auth.login("admin@app.com", "pw");
+
+    await expect(ask(auth)).rejects.toMatchObject({ status: 401 });
+
+    expect(calls).toHaveLength(4);
+    expect(calls[2]!.url).toBe(`${BASE}/v1/auth/refresh`);
+    expect(calls[3]).toMatchObject({ url: calls[1]!.url, method: calls[1]!.method, body: calls[1]!.body });
+    expect(calls[3]!.headers.authorization).toBe(`Bearer ${renewed}`);
   });
 });

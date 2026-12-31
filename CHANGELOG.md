@@ -9,6 +9,44 @@ que el SDK expone es `minor`; cambiar la firma de un método existente es
 
 ## [Unreleased]
 
+## [0.9.0] — 2026-12-30
+
+### Añadido
+
+- `idempotencyKey` en `broadcast` y `broadcastSlice`: repetir la llamada con la misma no escribe dos veces a nadie. Pide el Core 0.16.0.
+- `GatewardError.needsNewPassword`, para quien entra con una contraseña más débil que la que pide la app, y `GatewardError.code`, que distingue
+  errores con el mismo status. Piden el Core 0.16.0.
+
+- `timeoutMs` en `GatewardAuth`, `GatewardServer` y `HttpClient`: cuánto espera cada intento, con la lectura de la respuesta incluida. Sin él,
+  como hasta ahora, una llamada a un Core colgado puede esperar para siempre.
+- `verify` en `GatewardServer`: `jwksUrl`, `cacheMaxAgeSec`, `clockToleranceSec` y los demás tiempos de `JwtVerifier`, que antes no se podían
+  cambiar desde ahí.
+- `watchTabs()`, para volver a seguir a las otras pestañas después de `dispose()`.
+
+### Cambiado
+
+- Pide Node 20 o superior. El 18 ya no recibe parches y nunca se probó en CI.
+
+### Corregido
+
+- `<GatewardProvider config={{ … }}>` con el objeto escrito dentro del componente creaba un cliente, un oyente en `window` y una llamada a
+  `/v1/auth/me` en cada render. Ahora hay uno por `baseUrl` y `appId`, y se cierra al desmontar. Cambiar otra opción de `config` después del
+  primer render ya no tiene efecto.
+- `listMembers`, `getMember` y `setMemberRole` de `GatewardAuth` renuevan el token y repiten la llamada una vez tras un 401, como el resto.
+- `submitForm` mandaba el formulario sin nombre si la sesión no se podía comprobar (sin red, 5xx). Ahora falla con ese error, y solo va
+  anónimo cuando no hay sesión. También renueva el token y repite tras un 401.
+- `createFetch` soltaba tarde la conexión de una respuesta 401 antes de repetir la petición, y volvía a mandar un cuerpo que es un
+  `ReadableStream` ya gastado. Ahora devuelve ese 401 con el token ya renovado.
+- Cancelar una petición de `HttpClient` da siempre `AbortError`, sin reintentos ni `onError`. Una respuesta que se corta a la mitad cuenta como
+  fallo de red.
+- `getAppConfig({ force: true })` podía terminar con la respuesta vieja si otra lectura seguía en curso.
+- Una respuesta de llaves sin ninguna llave ya no sustituye a las que se conocían. `verifyToken(token, "")` o con una lista vacía falla, en
+  vez de usar la app del cliente sin decirlo.
+- Una sesión guardada sin fecha de vencimiento cuenta como que no hay sesión.
+- `turnstile()` rechaza si el reto vence sin respuesta, y vuelve a intentar la carga si el script llegó vacío.
+- En React, al terminar la sesión no quedan en pantalla el reto del segundo factor, el del correo ni el último error. Los códigos de
+  recuperación siguen ahí si la sesión venció, porque no se vuelven a mostrar.
+
 ## [0.8.0] — 2026-12-27
 
 ### Añadido

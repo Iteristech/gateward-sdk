@@ -83,7 +83,9 @@ describe("cross-tab sync", () => {
   it("treats a pair it cannot read as signed out", () => {
     const area = memoryArea();
     const storage = createWebStorage(KEY, area);
-    for (const broken of ["{oops", '"text"', "null", '{"accessToken":"a"}']) {
+    const pair = '"accessToken":"a","refreshToken":"r"';
+    const undated = [`{${pair}}`, `{${pair},"expiresAt":null}`, `{${pair},"expiresAt":"1"}`];
+    for (const broken of ["{oops", '"text"', "null", '{"accessToken":"a"}', ...undated]) {
       area.setItem(KEY, broken);
       expect(storage.get(), broken).toBeNull();
     }

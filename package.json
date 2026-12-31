@@ -1,6 +1,6 @@
 {
   "name": "@gateward/sdk",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "description": "Client/integrator SDK for Gateward — end-user auth (browser) + backend token verification & events. Admin/control-plane lives in the dashboard.",
   "type": "module",
   "license": "MIT",
@@ -79,12 +79,13 @@
     "build": "tsup",
     "dev": "tsup --watch",
     "typecheck": "tsc --noEmit",
+    "lint": "biome lint --error-on-warnings",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:live": "vitest run --config vitest.live.config.ts",
     "gen:types": "openapi-typescript ./openapi.json -o ./src/generated/api.ts",
     "gen:contract": "cargo run --manifest-path ../gateward-core/Cargo.toml --bin dump_openapi > ./openapi.json && pnpm gen:types",
-    "prepublishOnly": "pnpm typecheck && pnpm test && pnpm build"
+    "prepublishOnly": "pnpm typecheck && pnpm lint && pnpm test && pnpm build"
   },
   "dependencies": {
     "jose": "^5.9.6"
@@ -98,6 +99,7 @@
     }
   },
   "devDependencies": {
+    "@biomejs/biome": "2.6.12",
     "@testing-library/react": "^16.3.2",
     "@types/node": "^26.1.1",
     "@types/react": "^19.2.18",
@@ -112,7 +114,7 @@
     "vitest": "^4.1.12"
   },
   "engines": {
-    "node": ">=18"
+    "node": ">=20"
   },
   "publishConfig": {
     "access": "public",

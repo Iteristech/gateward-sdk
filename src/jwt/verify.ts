@@ -1,4 +1,4 @@
-import { decodeJwt, errors, jwtVerify } from "jose";
+import { errors, jwtVerify } from "jose";
 import type { FetchLike, GatewardClaims } from "../core/types.js";
 import { JwksCache, type KeySet } from "./jwks.js";
 
@@ -73,7 +73,8 @@ export class JwtVerifier {
     expect: string | string[] | VerifyTokenOptions = {},
   ): Promise<GatewardClaims> {
     const { audience, requireMfa } = asOptions(expect);
-    const expected = audience?.length ? audience : this.audience;
+    // An empty one was meant to say something: it never falls back to the default.
+    const expected = audience ?? this.audience;
     if (!expected?.length) {
       throw new Error(
         "no audience to verify against: pass one, or configure the app id. " +
@@ -121,12 +122,6 @@ export class JwtVerifier {
   }
 }
 
-/** Decode claims WITHOUT verifying — never trust these for authorization.
- *  Used internally to read `exp` for refresh scheduling. */
-export function decodeClaims(token: string): GatewardClaims {
-  return decodeJwt(token) as unknown as GatewardClaims;
-}
-
 function asOptions(
   expect: string | string[] | VerifyTokenOptions,
 ): VerifyTokenOptions {
@@ -151,5 +146,5 @@ function isUnknownKey(err: unknown): boolean {
 
 function jwksUrlFor(baseUrl: string | undefined): string {
   if (!baseUrl) throw new Error("verify requires `baseUrl` or `jwksUrl`");
-  return baseUrl.replace(/\/+$/, "") + "/.well-known/jwks.json";
+  return `${baseUrl.replace(/\/+$/, "")}/.well-known/jwks.json`;
 }

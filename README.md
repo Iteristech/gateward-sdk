@@ -28,7 +28,7 @@ Cada tag `vX.Y.Z` crea un GitHub Release con el tarball ya compilado. Se instala
 URL, sin clonar ni compilar:
 
 ```bash
-pnpm add https://github.com/Iteristech/gateward-sdk/releases/download/v0.8.0/gateward-sdk-0.8.0.tgz
+pnpm add https://github.com/Iteristech/gateward-sdk/releases/download/v0.9.0/gateward-sdk-0.9.0.tgz
 ```
 
 Para desarrollar el SDK junto a una app, el repo clonado al lado, como hacen el dashboard y el demo:
@@ -211,6 +211,9 @@ function Nav() {
 
 Pasá `config` (el provider construye el cliente) o `auth` (un `GatewardAuth`
 que ya tienes, para compartirlo con código fuera de React).
+
+`config` se lee una vez por `baseUrl` y `appId`: puedes escribirlo dentro del componente, pero cambiar otra opción
+después no tiene efecto. El provider cierra el cliente que construyó cuando se desmonta; el que le pasas en `auth` es tuyo.
 
 | Del contexto | Qué es |
 |---|---|
@@ -446,6 +449,24 @@ try {
 - **Si tu app comparte identity pool con una que lo encendió**, también te toca con la gente que está en las dos: con `mfa_policy: "required"`, tu `login()` puede pedir el código
   antes de configurar el segundo factor. Y desde una entrada rara sin confirmar, `changeEmail()` y `enrollMfa()` responden 403.
 
+## Cuando la app pide una contraseña más fuerte
+
+La contraseña es de la cuenta y sirve en todas las apps de un identity pool. Si alguien llega a la tuya con una que no cumple tus reglas,
+`login()` lanza un `GatewardError` con `needsNewPassword`: la contraseña era correcta y ya salió un código a su correo.
+
+```ts
+try {
+  await auth.login(email, password);
+} catch (err) {
+  if (!(err instanceof GatewardError && err.needsNewPassword)) throw err;
+  const { code, password: stronger } = await askForANewOne(); // tu pantalla
+  await auth.resetPassword(code, stronger);
+  await auth.login(email, stronger);
+}
+```
+
+Pasa solo en apps que comparten su pool con otra de reglas más débiles. Pide el Core 0.16.0.
+
 ## Roles de app (miembros)
 
 `membership_role` es el rol propio de Gateward: `member` o `app_admin`. Se
@@ -514,7 +535,8 @@ es opcional y no se deduce de `baseUrl`; pásalo si conoces el `JWT_ISSUER` de t
 
 La verificación descarga el JWKS (`/.well-known/jwks.json`) y lo cachea 1 h, igual que el
 `Cache-Control` del Core. Un `kid` desconocido (rotación de claves) lo vuelve a pedir, como mucho
-una vez cada 30 s. Si el Core no responde, sigue con las últimas llaves hasta 24 h. Detalle en
+una vez cada 30 s. Si el Core no responde, sigue con las últimas llaves hasta 24 h. `verify` cambia esos tiempos o de dónde salen las llaves:
+`new GatewardServer({ …, verify: { jwksUrl, cacheMaxAgeSec: 600 } })`. Detalle en
 [`docs/ARCHITECTURE/VERIFY.md`](./docs/ARCHITECTURE/VERIFY.md).
 
 Los ids que pasas a los métodos se codifican en la ruta; `"."` y `".."` lanzan.
@@ -533,7 +555,8 @@ Ver el módulo `src/lib/gateward/` del repo `gateward-dashboard`.
 ## Errores y observabilidad
 
 Toda respuesta no-2xx (o fallo de red) lanza `GatewardError` con `.status` y `.body`,
-más los helpers `.isUnauthorized` / `.isForbidden` / `.isRateLimited`. Tres subclases tienen su sección: `MfaRequiredError`
+más los helpers `.isUnauthorized` / `.isForbidden` / `.isRateLimited`. `.code` distingue errores con el mismo status: `wrong_password` es un 401
+que no cierra la sesión. Tres subclases tienen su sección: `MfaRequiredError`
 ([Segundo factor](#segundo-factor-mfa)), `EmailCodeRequiredError` ([Código por correo](#código-por-correo-cuando-la-entrada-es-rara)) y `CaptchaRequiredError` ([Reto contra bots](#reto-contra-bots-captcha)).
 
 Para logging/metrics, pasá `hooks` a cualquier cliente:
@@ -561,6 +584,9 @@ new GatewardAuth({ baseUrl, appId, retry: { maxRetries: 3, baseDelayMs: 200 } })
 - **429** → reintenta en cualquier método (el server rechazó antes de procesar), respetando `Retry-After`. Si pide esperar más que `maxDelayMs` (2 s), no reintenta: solo gastaría el límite. Con el Core 0.5.0, `error.body.retry_after` trae los segundos.
 - **Error de red / 502·503·504** → reintenta **solo** en métodos idempotentes (GET/HEAD/OPTIONS/DELETE/PUT). **Nunca** POST/PATCH — podrían re-ejecutarse (ej. un `sendEvent` duplicado).
 - Backoff exponencial con jitter, cortable por `AbortSignal`. Desactivado por default.
+
+`timeoutMs` pone un límite a cada intento. Sin él, una llamada a un Core que no contesta puede esperar para siempre; en un
+backend conviene ponerlo. Al vencer cuenta como error de red: `GatewardError` con `status: 0`, o un reintento si toca.
 
 ## Ambientes y config de la app
 
@@ -698,8 +724,8 @@ const auth = new GatewardAuth({
 await auth.login(email, password); // tras unos intentos fallidos aparece el widget y sigue solo
 ```
 
-- Vale para `register`, `login`, `forgotPassword`, `submitForm`, `subscribeToList` y `joinWaitlist`, también desde React: en
-  `<GatewardProvider config={config}>`, con `config` fuera del componente.
+- Vale para `register`, `login`, `forgotPassword`, `submitForm`, `subscribeToList` y `joinWaitlist`, también desde React con
+  `<GatewardProvider config={config}>`.
 - Tu Content-Security-Policy debe permitir `https://challenges.cloudflare.com` en `script-src` y `frame-src`. Si ya cargas tú el
   script de Turnstile, con un nonce por ejemplo, el SDK usa ese.
 - `onCaptcha` puede ser tuyo: una función que recibe `{ provider, site_key, rejected }` y devuelve el token. Si falla, la llamada

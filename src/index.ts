@@ -47,9 +47,9 @@ export {
 } from "./core/http.js";
 export { resolveDeviceId } from "./core/device.js";
 export { resolveTimezone } from "./core/timezone.js";
+export { decodeClaims } from "./jwt/decode.js";
 export {
   JwtVerifier,
-  decodeClaims,
   type VerifyOptions,
   type VerifyTokenOptions,
 } from "./jwt/verify.js";

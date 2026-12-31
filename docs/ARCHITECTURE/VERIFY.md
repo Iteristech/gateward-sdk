@@ -52,7 +52,8 @@ puede costar una petición al Core cada vez.
 minutos antes de firmar con ella.
 
 **Las 24 h son un límite a propósito.** Sin tope, quien pudiera cortar el acceso al JWKS mantendría
-viva una llave ya retirada. `staleIfErrorSec: 0` lo desactiva en `JwtVerifier`.
+viva una llave ya retirada. `staleIfErrorSec: 0` lo desactiva, en `JwtVerifier` o
+en `verify` de `GatewardServer`.
 
 ## Un id nunca cambia la ruta
 

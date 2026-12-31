@@ -3,6 +3,7 @@ import {
   type RequestHooks,
   type RetryOptions,
 } from "../core/http.js";
+import { tokenOrNull } from "../core/authed-fetch.js";
 import type { OnCaptcha } from "../core/captcha.js";
 import { resolveDeviceId } from "../core/device.js";
 import { resolveTimezone } from "../core/timezone.js";
@@ -63,6 +64,9 @@ export interface GatewardAuthOptions extends SessionOptions {
   hooks?: RequestHooks;
   /** Automatic retry (idempotency-aware). `true` for defaults. */
   retry?: RetryOptions | boolean;
+  /** Give up on each attempt after this many milliseconds (no limit by
+   *  default). It throws a {@link GatewardError} with status 0. */
+  timeoutMs?: number;
   /** Draws the challenge when the app asks for one, e.g. `turnstile("#captcha")`.
    *  Without it those calls throw `CaptchaRequiredError`. */
   onCaptcha?: OnCaptcha;
@@ -99,6 +103,7 @@ export class GatewardAuth extends AuthSession {
         ...(timezone ? { timezone } : {}),
         ...(opts.hooks ? { hooks: opts.hooks } : {}),
         ...(opts.retry !== undefined ? { retry: opts.retry } : {}),
+        ...(opts.timeoutMs !== undefined ? { timeoutMs: opts.timeoutMs } : {}),
         ...(opts.onCaptcha ? { onCaptcha: opts.onCaptcha } : {}),
         ...(opts.fetch ? { fetch: opts.fetch } : {}),
       }),
@@ -118,19 +123,19 @@ export class GatewardAuth extends AuthSession {
     if (!opts.force && this.appConfig) return this.appConfig;
     if (!opts.force && this.appConfigInFlight) return this.appConfigInFlight;
 
-    this.appConfigInFlight = this.http
-      .request<AppConfig>("GET", "/v1/apps/current")
-      .then((config) => {
-        if (this.expectEnvironment) {
-          assertEnvironment(config, this.expectEnvironment);
-        }
-        this.appConfig = config;
-        return config;
-      })
-      .finally(() => {
-        this.appConfigInFlight = null;
-      });
-    return this.appConfigInFlight;
+    const request = this.http.request<AppConfig>("GET", "/v1/apps/current");
+    this.appConfigInFlight = request;
+    try {
+      const config = await request;
+      if (this.expectEnvironment) {
+        assertEnvironment(config, this.expectEnvironment);
+      }
+      // A forced read may have started after this one: its answer is the newer.
+      if (this.appConfigInFlight === request) this.appConfig = config;
+      return config;
+    } finally {
+      if (this.appConfigInFlight === request) this.appConfigInFlight = null;
+    }
   }
 
   /** Resolve the app config and run the environment guard. Await it at boot
@@ -155,22 +160,16 @@ export class GatewardAuth extends AuthSession {
 
   /** Members of this app. Requires `app:user_manage`, which only an
    *  `app_admin` token carries. */
-  async listMembers(query: ListMembersQuery = {}): Promise<MemberPage> {
-    return listMembers(
-      this.http,
-      { bearer: await this.getAccessToken() },
-      this.appId,
-      query,
+  listMembers(query: ListMembersQuery = {}): Promise<MemberPage> {
+    return this.withToken((bearer) =>
+      listMembers(this.http, { bearer }, this.appId, query),
     );
   }
 
   /** One membership in this app. */
-  async getMember(userId: string): Promise<MembershipResponse> {
-    return getMember(
-      this.http,
-      { bearer: await this.getAccessToken() },
-      this.appId,
-      userId,
+  getMember(userId: string): Promise<MembershipResponse> {
+    return this.withToken((bearer) =>
+      getMember(this.http, { bearer }, this.appId, userId),
     );
   }
 
@@ -184,12 +183,8 @@ export class GatewardAuth extends AuthSession {
     userId: string,
     role: MembershipRole,
   ): Promise<MembershipResponse> {
-    const updated = await setMemberRole(
-      this.http,
-      { bearer: await this.getAccessToken() },
-      this.appId,
-      userId,
-      role,
+    const updated = await this.withToken((bearer) =>
+      setMemberRole(this.http, { bearer }, this.appId, userId, role),
     );
     try {
       const me = await this.getUser();
@@ -301,7 +296,8 @@ export class GatewardAuth extends AuthSession {
 
   /** Post a form. Sent as the signed-in user when there is a session (needed
    *  by forms with `access: "authenticated"`); pass `anonymous: true` to send
-   *  without it. A rejected value throws a {@link GatewardError} whose
+   *  without it. If the session can't be checked (no network, 5xx) it rejects
+   *  instead of sending the form without a name. A rejected value throws a {@link GatewardError} whose
    *  `fieldErrors` names every failing field. */
   async submitForm(
     slug: string,
@@ -309,18 +305,12 @@ export class GatewardAuth extends AuthSession {
     opts: Omit<SubmitFormOptions, "bearer"> & { anonymous?: boolean } = {},
   ): Promise<void> {
     const { anonymous, ...rest } = opts;
-    let bearer: string | undefined;
-    if (!anonymous) {
-      try {
-        bearer = await this.getAccessToken();
-      } catch {
-        bearer = undefined;
-      }
+    if (anonymous || !(await tokenOrNull(this))) {
+      return submitForm(this.http, slug, values, rest);
     }
-    return submitForm(this.http, slug, values, {
-      ...rest,
-      ...(bearer ? { bearer } : {}),
-    });
+    return this.withToken((bearer) =>
+      submitForm(this.http, slug, values, { ...rest, bearer }),
+    );
   }
 
   /** Log in and persist the returned token pair. Throws
