@@ -9,6 +9,8 @@ que el SDK expone es `minor`; cambiar la firma de un método existente es
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-30
+
 ### Agregado
 
 - `authedRequest` acepta `signal`: cancela la petición y sus reintentos, y termina con un `AbortError`.
