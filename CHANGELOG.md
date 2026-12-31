@@ -9,6 +9,18 @@ que el SDK expone es `minor`; cambiar la firma de un método existente es
 
 ## [Unreleased]
 
+### Añadido
+
+- `watchTabs()`, para volver a seguir a las otras pestañas después de `dispose()`.
+
+### Corregido
+
+- `<GatewardProvider config={{ … }}>` con el objeto escrito dentro del componente creaba un cliente, un oyente en `window` y una llamada a
+  `/v1/auth/me` en cada render. Ahora hay uno por `baseUrl` y `appId`, y se cierra al desmontar. Cambiar otra opción de `config` después del
+  primer render ya no tiene efecto.
+- En React, al terminar la sesión no quedan en pantalla el reto del segundo factor, el del correo ni el último error. Los códigos de
+  recuperación siguen ahí si la sesión venció, porque no se vuelven a mostrar.
+
 ## [0.8.0] — 2026-12-27
 
 ### Añadido

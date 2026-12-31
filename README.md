@@ -212,6 +212,9 @@ function Nav() {
 Pasá `config` (el provider construye el cliente) o `auth` (un `GatewardAuth`
 que ya tienes, para compartirlo con código fuera de React).
 
+`config` se lee una vez por `baseUrl` y `appId`: puedes escribirlo dentro del componente, pero cambiar otra opción
+después no tiene efecto. El provider cierra el cliente que construyó cuando se desmonta; el que le pasas en `auth` es tuyo.
+
 | Del contexto | Qué es |
 |---|---|
 | `status` | `"loading"` \| `"authenticated"` \| `"unauthenticated"` |
@@ -698,8 +701,8 @@ const auth = new GatewardAuth({
 await auth.login(email, password); // tras unos intentos fallidos aparece el widget y sigue solo
 ```
 
-- Vale para `register`, `login`, `forgotPassword`, `submitForm`, `subscribeToList` y `joinWaitlist`, también desde React: en
-  `<GatewardProvider config={config}>`, con `config` fuera del componente.
+- Vale para `register`, `login`, `forgotPassword`, `submitForm`, `subscribeToList` y `joinWaitlist`, también desde React con
+  `<GatewardProvider config={config}>`.
 - Tu Content-Security-Policy debe permitir `https://challenges.cloudflare.com` en `script-src` y `frame-src`. Si ya cargas tú el
   script de Turnstile, con un nonce por ejemplo, el SDK usa ese.
 - `onCaptcha` puede ser tuyo: una función que recibe `{ provider, site_key, rejected }` y devuelve el token. Si falla, la llamada

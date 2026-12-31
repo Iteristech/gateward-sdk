@@ -24,7 +24,9 @@ export interface GatewardProviderProps {
   children: ReactNode;
   /** Pass a client you already built (shared with non-React code), or… */
   auth?: GatewardAuth;
-  /** …the options to build one. Exactly one of the two is required. */
+  /** …the options to build one. Exactly one of the two is required. Read once
+   *  per `baseUrl` and `appId`: an inline object does not build a client on
+   *  every render, and changing anything else has no effect. */
   config?: GatewardAuthOptions;
   /** Server dropped the session — not an explicit `logout()`. Where a Next
    *  app does its hard redirect so middleware re-evaluates. */
@@ -40,9 +42,18 @@ export function GatewardProvider({
 }: GatewardProviderProps) {
   const client = useMemo(() => {
     if (injected) return injected;
-    if (config) return new GatewardAuth(config);
+    // Other tabs are followed below: React may throw this render away, and its
+    // listener on `window` would stay.
+    if (config) return new GatewardAuth({ ...config, syncTabs: false });
     throw new Error("<GatewardProvider> needs either `auth` or `config`");
-  }, [injected, config]);
+  }, [injected, config?.baseUrl, config?.appId]);
+
+  const followTabs = config?.syncTabs !== false;
+  useEffect(() => {
+    if (injected) return;
+    if (followTabs) client.watchTabs();
+    return () => client.dispose();
+  }, [client, injected, followTabs]);
 
   const [user, setUser] = useState<GatewardUser | null>(null);
   const [status, setStatus] = useState<AuthStatus>("loading");
@@ -104,10 +115,15 @@ export function GatewardProvider({
           });
         return;
       }
-      if (event === "signed_out") setRecoveryCodes(null);
       if (event === "signed_out" || event === "session_expired") {
         check.current++;
         setUser(null);
+        // Not on expiry: they are shown once, and losing them locks the person out.
+        if (event === "signed_out") setRecoveryCodes(null);
+        setMfaChallenge(null);
+        setEmailCodeChallenge(null);
+        setError(null);
+        setCheckError(null);
         setStatus("unauthenticated");
         if (event === "session_expired") onExpired.current?.();
       }

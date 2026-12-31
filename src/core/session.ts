@@ -66,7 +66,7 @@ export abstract class AuthSession {
     this.http = http;
     this.storage = opts.storage ?? new MemoryStorage();
     this.refreshSkewSec = opts.refreshSkewSec ?? 30;
-    if (opts.syncTabs !== false) this.watchOtherTabs();
+    if (opts.syncTabs !== false) this.watchTabs();
   }
 
   /** Stop following other tabs. Only needed if the client outlives its use. */
@@ -75,8 +75,9 @@ export abstract class AuthSession {
     this.unsubscribeStorage = null;
   }
 
-  private watchOtherTabs(): void {
-    this.unsubscribeStorage =
+  /** Follow other tabs again after {@link dispose}. Safe to call twice. */
+  watchTabs(): void {
+    this.unsubscribeStorage ??=
       this.storage.subscribe?.((tokens, previous) => {
         this.dropUser();
         if (!tokens) {
