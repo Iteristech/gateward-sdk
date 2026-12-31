@@ -64,6 +64,9 @@ export interface GatewardAuthOptions extends SessionOptions {
   hooks?: RequestHooks;
   /** Automatic retry (idempotency-aware). `true` for defaults. */
   retry?: RetryOptions | boolean;
+  /** Give up on each attempt after this many milliseconds (no limit by
+   *  default). It throws a {@link GatewardError} with status 0. */
+  timeoutMs?: number;
   /** Draws the challenge when the app asks for one, e.g. `turnstile("#captcha")`.
    *  Without it those calls throw `CaptchaRequiredError`. */
   onCaptcha?: OnCaptcha;
@@ -100,6 +103,7 @@ export class GatewardAuth extends AuthSession {
         ...(timezone ? { timezone } : {}),
         ...(opts.hooks ? { hooks: opts.hooks } : {}),
         ...(opts.retry !== undefined ? { retry: opts.retry } : {}),
+        ...(opts.timeoutMs !== undefined ? { timeoutMs: opts.timeoutMs } : {}),
         ...(opts.onCaptcha ? { onCaptcha: opts.onCaptcha } : {}),
         ...(opts.fetch ? { fetch: opts.fetch } : {}),
       }),

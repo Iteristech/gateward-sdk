@@ -11,6 +11,8 @@ que el SDK expone es `minor`; cambiar la firma de un método existente es
 
 ### Añadido
 
+- `timeoutMs` en `GatewardAuth`, `GatewardServer` y `HttpClient`: cuánto espera cada intento, con la lectura de la respuesta incluida. Sin él,
+  como hasta ahora, una llamada a un Core colgado puede esperar para siempre.
 - `watchTabs()`, para volver a seguir a las otras pestañas después de `dispose()`.
 
 ### Corregido
@@ -21,6 +23,10 @@ que el SDK expone es `minor`; cambiar la firma de un método existente es
 - `listMembers`, `getMember` y `setMemberRole` de `GatewardAuth` renuevan el token y repiten la llamada una vez tras un 401, como el resto.
 - `submitForm` mandaba el formulario sin nombre si la sesión no se podía comprobar (sin red, 5xx). Ahora falla con ese error, y solo va
   anónimo cuando no hay sesión. También renueva el token y repite tras un 401.
+- `createFetch` soltaba tarde la conexión de una respuesta 401 antes de repetir la petición, y volvía a mandar un cuerpo que es un
+  `ReadableStream` ya gastado. Ahora devuelve ese 401 con el token ya renovado.
+- Cancelar una petición de `HttpClient` da siempre `AbortError`, sin reintentos ni `onError`. Una respuesta que se corta a la mitad cuenta como
+  fallo de red.
 - `getAppConfig({ force: true })` podía terminar con la respuesta vieja si otra lectura seguía en curso.
 - En React, al terminar la sesión no quedan en pantalla el reto del segundo factor, el del correo ni el último error. Los códigos de
   recuperación siguen ahí si la sesión venció, porque no se vuelven a mostrar.

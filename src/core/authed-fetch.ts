@@ -55,6 +55,10 @@ export function createAuthedFetch(
       // Masking the API's 401 with the refresh error hides why it failed.
       return first;
     }
+    // A stream can only be sent once.
+    if (isStream(init?.body)) return first;
+    // Unread, it would hold its connection until collected.
+    first.body?.cancel?.().catch(() => {});
     const [retryInput, retryInit] = sign(replay ?? input, init, fresh);
     return base(retryInput, retryInit);
   }) as FetchLike;
@@ -112,6 +116,10 @@ function urlOf(input: RequestInfo | URL): string {
 
 function isRequest(input: RequestInfo | URL): input is Request {
   return typeof Request !== "undefined" && input instanceof Request;
+}
+
+function isStream(body: unknown): boolean {
+  return typeof ReadableStream !== "undefined" && body instanceof ReadableStream;
 }
 
 function normalizeOrigin(origin: string): string {
