@@ -49,7 +49,7 @@ interface ResolvedRetry {
 }
 
 export interface HttpClientOptions {
-  /** Base URL of the Core, e.g. `https://gateward.fondor.space`. */
+  /** Base URL of the Core, e.g. `https://auth.example.com`. */
   baseUrl: string;
   /** App id sent as `X-Gateward-App-Id` on every request when set. */
   appId?: string;

@@ -62,7 +62,7 @@
         "tags": [
           "health"
         ],
-        "summary": "OBS-002: liveness probe — returns 200 as long as the process is\nrunning and can accept connections. Does NOT check dependencies\n(Postgres/Redis) — a blip in a dependency should not restart the\ncontainer, only deschedule it from the load balancer (readiness's job).\nThis is what the container HEALTHCHECK (Docker/Coolify) hits.",
+        "summary": "OBS-002: liveness probe — returns 200 as long as the process is\nrunning and can accept connections. Does NOT check dependencies\n(Postgres/Redis) — a blip in a dependency should not restart the\ncontainer, only deschedule it from the load balancer (readiness's job).\nThis is what the container HEALTHCHECK hits.",
         "operationId": "health",
         "responses": {
           "200": {
@@ -7408,7 +7408,7 @@
           "auth"
         ],
         "summary": "SELF-DELETE-001: GDPR's right to erasure, and an App Store requirement for\nany app that ships to mobile. Until now only a platform admin could touch\n`account_status`, so a user had no way out on their own.",
-        "description": "Scope is the calling app: leaving tennispro does not delete you from\nnewbase. The identity itself is only anonymized once no membership is left\nanywhere in its identity_pool.\n\nSoft delete, not `DELETE FROM users`: `events` references the user, and\nerasing the audit trail of an account is its own problem. The email is\nanonymized instead, which satisfies erasure and frees the address for\nre-registration.",
+        "description": "Scope is the calling app: leaving one does not delete you from\nanother. The identity itself is only anonymized once no membership is left\nanywhere in its identity_pool.\n\nSoft delete, not `DELETE FROM users`: `events` references the user, and\nerasing the audit trail of an account is its own problem. The email is\nanonymized instead, which satisfies erasure and frees the address for\nre-registration.",
         "operationId": "delete_account",
         "requestBody": {
           "content": {

@@ -56,7 +56,7 @@ export interface paths {
          *     running and can accept connections. Does NOT check dependencies
          *     (Postgres/Redis) — a blip in a dependency should not restart the
          *     container, only deschedule it from the load balancer (readiness's job).
-         *     This is what the container HEALTHCHECK (Docker/Coolify) hits.
+         *     This is what the container HEALTHCHECK hits.
          */
         get: operations["health"];
         put?: never;
@@ -1361,8 +1361,8 @@ export interface paths {
          * SELF-DELETE-001: GDPR's right to erasure, and an App Store requirement for
          *     any app that ships to mobile. Until now only a platform admin could touch
          *     `account_status`, so a user had no way out on their own.
-         * @description Scope is the calling app: leaving tennispro does not delete you from
-         *     newbase. The identity itself is only anonymized once no membership is left
+         * @description Scope is the calling app: leaving one does not delete you from
+         *     another. The identity itself is only anonymized once no membership is left
          *     anywhere in its identity_pool.
          *
          *     Soft delete, not `DELETE FROM users`: `events` references the user, and

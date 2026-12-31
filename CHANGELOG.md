@@ -29,6 +29,8 @@ que el SDK expone es `minor`; cambiar la firma de un método existente es
 
 ### Corregido
 
+- Un refresh cuya respuesta se pierde (red cortada, `timeoutMs` vencido, 502, 503 o 504) se pide otra vez. Antes la sesión se podía cerrar
+  sola más tarde, porque el Core ya había cambiado el token.
 - `<GatewardProvider config={{ … }}>` con el objeto escrito dentro del componente creaba un cliente, un oyente en `window` y una llamada a
   `/v1/auth/me` en cada render. Ahora hay uno por `baseUrl` y `appId`, y se cierra al desmontar. Cambiar otra opción de `config` después del
   primer render ya no tiene efecto.

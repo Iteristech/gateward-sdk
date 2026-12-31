@@ -393,9 +393,7 @@ export abstract class AuthSession {
 
     let tokens: TokenResponse;
     try {
-      tokens = await this.http.request<TokenResponse>("POST", "/v1/auth/refresh", {
-        body: { refresh_token: current.refreshToken },
-      });
+      tokens = await this.requestRefresh(current.refreshToken);
     } catch (err) {
       if (!isUnauthorized(err)) throw err;
       if (!exclusive) await new Promise((r) => setTimeout(r, RACE_SETTLE_MS));
@@ -415,6 +413,21 @@ export abstract class AuthSession {
     if (isOtherSession(latest, tokens.access_token)) return latest;
     return this.persist(tokens, "token_refreshed");
   }
+
+  /** The Core may have rotated and only the answer got lost. It repeats that answer for 30 s;
+   *  later, the old token looks stolen and ends the session. */
+  private async requestRefresh(refreshToken: string): Promise<TokenResponse> {
+    const ask = () =>
+      this.http.request<TokenResponse>("POST", "/v1/auth/refresh", {
+        body: { refresh_token: refreshToken },
+      });
+    try {
+      return await ask();
+    } catch (err) {
+      if (!isAnswerLost(err)) throw err;
+      return ask();
+    }
+  }
 }
 
 function notAuthenticated(): GatewardError {
@@ -423,6 +436,10 @@ function notAuthenticated(): GatewardError {
 
 function isUnauthorized(err: unknown): boolean {
   return err instanceof GatewardError && err.status === 401;
+}
+
+function isAnswerLost(err: unknown): boolean {
+  return err instanceof GatewardError && [0, 502, 503, 504].includes(err.status);
 }
 
 /** True only when both tokens carry the claim and the values differ. */
