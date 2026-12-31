@@ -9,6 +9,21 @@ que el SDK expone es `minor`; cambiar la firma de un método existente es
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-30
+
+### Agregado
+
+- `authedRequest` acepta `signal`: cancela la petición y sus reintentos, y termina con un `AbortError`.
+
+### Cambiado
+
+- Contrato al día con el Core 0.17.0: las apps de una persona (`GET /v1/admin/users/{id}/apps`) y el filtro `owner_id` de las API keys. Solo
+  tipos: el SDK no agrega métodos.
+
+### Corregido
+
+- Si otra pestaña cierra la sesión mientras se renueva y la red falla, el error dice que no hay sesión (401) y no que falló la red.
+
 ## [0.9.0] — 2026-12-30
 
 ### Añadido

@@ -116,10 +116,8 @@ ciclo contra stg.
 - [ ] `createWebStorage()` deja los tokens expuestos a XSS. Documentado, pero no
   hay alternativa por cookie. Evaluar tras el primer piloto en producción.
 
-### PERF-S03: `signal` y totales de lista en los métodos públicos `added: 2026-12-01`
-- Qué: `HttpClient` ya acepta `signal` (`RequestOptions` en `src/core/http.ts`), pero ningún método público de `GatewardAuth`, `GatewardServer` ni `AuthSession` lo expone. Solo `listMembers` devuelve el total (`X-Total-Count`, `src/core/members.ts`); las demás listas (lista de espera, invitaciones, suscriptores, bandeja de formularios, eventos) lo descartan.
-- Hecho cuando: los métodos públicos aceptan `signal` en sus opciones y abortarlo cancela la petición y su reintento; y, si se decide, las listas paginadas devuelven el total o las cabeceras. Con pruebas en `test/`, entrada en el CHANGELOG y versión según `RELEASING.md` (minor si solo suma opciones).
-- [ ] Añadir `signal?: AbortSignal` como opción de los métodos públicos y pasarlo a `HttpClient`
+### PERF-S03: Totales de lista en los métodos públicos `added: 2026-12-01`
+- Qué: solo `listMembers` devuelve el total (`X-Total-Count`, `src/core/members.ts`); las demás listas (lista de espera, invitaciones, suscriptores, bandeja de formularios, eventos) lo descartan.
+- Hecho cuando: las listas paginadas devuelven el total. Con pruebas en `test/`, entrada en el CHANGELOG y versión según `RELEASING.md`.
 - [ ] Decidir si las listas devuelven `{ data, total }` (cambia la firma: major) o exponen el total en una variante nueva (minor)
-- Related: `gateward-dashboard` PERF-D06 (necesita `signal`) y PERF-D07 (totales vía el SDK). Esas dos tareas citan "PERF-S02" del SDK, pero PERF-S02 es otra cosa (comparar el token antes de reintentar un 401, ya archivada en `TASK_COMPLETED/2610.md`); su dependencia real es esta tarea.
 - Onboarding: no (decisión de API pública)
