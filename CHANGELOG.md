@@ -9,6 +9,8 @@ que el SDK expone es `minor`; cambiar la firma de un método existente es
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-31
+
 ### Cambiado
 
 - **Rompe:** `JwtVerifier`, `VerifyOptions` y `VerifyTokenOptions` se importan de `@gateward/sdk/server` y ya no de `@gateward/sdk`. Verificar
