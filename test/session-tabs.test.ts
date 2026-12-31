@@ -64,6 +64,20 @@ describe("the lost answer of a refresh", () => {
     expect(events).not.toContain("session_expired");
   });
 
+  it("is not asked for again when another tab renewed meanwhile", async () => {
+    vi.stubGlobal("navigator", {});
+    const { core, a, b, events, stored } = await setup({ idle: true });
+    core.net.before = async () => {
+      core.net.before = async () => {};
+      await b.getAccessToken();
+      throw new TypeError("fetch failed");
+    };
+    expect(await a.getAccessToken()).toBe(stored()?.accessToken);
+    expect(core.count(REFRESH)).toBe(2);
+    expect([...core.sessions.values()][0]).toMatchObject({ status: "active", current: stored()?.refreshToken });
+    expect(events).not.toContain("session_expired");
+  });
+
   it("is asked for again only once, and the session stays", async () => {
     const { core, a, events, stored } = await setup({ idle: true, grace: true });
     core.net.before = async () => { throw new TypeError("fetch failed"); };
