@@ -255,6 +255,12 @@ describe("GatewardServer access and messaging", () => {
     expect(await gw.broadcastSlice(APP, "news", message)).toEqual({ queued: 7, next: null });
   });
 
+  it("names a broadcast, so that asking again does not repeat it", async () => {
+    const { gw, calls } = server([{ status: 202, json: { queued: 3, next: null } }]);
+    await gw.broadcast(APP, "news", { subject: "Hello", text: "Body", idempotencyKey: "news-42" });
+    expect(calls[0]!.body).toEqual({ subject: "Hello", text: "Body", idempotency_key: "news-42" });
+  });
+
   it("manages suppressions by address", async () => {
     const { gw, calls } = server([{ json: { suppressed: true, reason: "bounce" } }, { json: {} }, { status: 204 }]);
     const status = await gw.checkSuppression(APP, "a@b.co");

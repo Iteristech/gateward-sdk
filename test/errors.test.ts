@@ -27,3 +27,15 @@ it("does not take anything else for one, nor a parent for its subclass", async (
   expect(new Own("no", 400) instanceof Own).toBe(true);
   expect(new Own("no", 400) instanceof GatewardError).toBe(true);
 });
+
+it("tells apart errors that share a status", async () => {
+  const { GatewardError } = await load();
+  const wrong = new GatewardError("no", 401, { error: "Unauthorized", code: "wrong_password" });
+  expect(wrong.code).toBe("wrong_password");
+  expect(wrong.needsNewPassword).toBe(false);
+  for (const body of [undefined, "text", { code: 7 }]) expect(new GatewardError("no", 401, body).code).toBeUndefined();
+
+  const weak = { error: "password_change_required" };
+  expect(new GatewardError("no", 403, weak).needsNewPassword).toBe(true);
+  expect(new GatewardError("no", 400, weak).needsNewPassword).toBe(false);
+});
