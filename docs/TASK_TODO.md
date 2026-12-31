@@ -90,18 +90,6 @@ ciclo contra stg.
 
 ---
 
-## Rendimiento (auditoría 2026-10-22) `added: 2026-10-22`
-
-> Salió de leer `src/` y de los entries de `dist/`. **Inferido del código**, sin medir en navegador.
-
-### PERF-S01: Sacar `JwtVerifier` del entry `index` `added: 2026-10-22`
-- Qué: `src/index.ts` exporta `JwtVerifier`, que importa `jose` (`src/jwt/verify.ts`). Vite lo descarta por `sideEffects: false` y en el dashboard solo entran ~8.5 kB de `jose`, pero un bundler que no respete `sideEffects`, o un consumidor CJS (`dist/index.cjs` pesa 36.8 kB), arrastraría la verificación completa al navegador.
-- Hecho cuando: `dist/index.js` no importa `jose` desde `GatewardAuth`, `JwtVerifier` vive solo en `/server`, el cambio queda en el CHANGELOG y la versión sigue `RELEASING.md` (es cambio de API).
-- [ ] Mover el export de `src/index.ts` a `src/server.ts` (hoy `GatewardServer` ya lo importa de `src/jwt/verify.ts`) y actualizar `test/verify.test.ts`, que lo importa desde `index`.
-- [ ] README: la viñeta de `@gateward/sdk` dice que incluye "verificación local de JWT" sin nombrar `JwtVerifier`; mover esa mención a la viñeta de `/server` (`verifyToken`). El README no documenta `JwtVerifier` directamente.
-- Verificado 2026-12-01: ni `gateward-sdk-demo/src` ni `gateward-dashboard/src` importan `JwtVerifier`, así que el cambio no los rompe (no verificado: apps externas que lo usen).
-- Onboarding: no (cambio de API)
-
 ## Backlog
 
 ### RBAC-001: Helpers de roles `added: 2026-08-03`
@@ -115,9 +103,3 @@ ciclo contra stg.
 - Onboarding: no (se evalúa tras el piloto). Código: `createWebStorage` en `src/core/storage.ts`.
 - [ ] `createWebStorage()` deja los tokens expuestos a XSS. Documentado, pero no
   hay alternativa por cookie. Evaluar tras el primer piloto en producción.
-
-### PERF-S03: Totales de lista en los métodos públicos `added: 2026-12-01`
-- Qué: solo `listMembers` devuelve el total (`X-Total-Count`, `src/core/members.ts`); las demás listas (lista de espera, invitaciones, suscriptores, bandeja de formularios, eventos) lo descartan.
-- Hecho cuando: las listas paginadas devuelven el total. Con pruebas en `test/`, entrada en el CHANGELOG y versión según `RELEASING.md`.
-- [ ] Decidir si las listas devuelven `{ data, total }` (cambia la firma: major) o exponen el total en una variante nueva (minor)
-- Onboarding: no (decisión de API pública)
