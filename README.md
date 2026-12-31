@@ -4,10 +4,11 @@ SDK de **integración** de Gateward para las apps que lo usan como identity prov
 (browser + backend). Consume el Core por API y **genera sus tipos desde el contrato
 OpenAPI** (`GET /api-docs/openapi.json`), no a mano.
 
-- `@gateward/sdk` — auth de usuario (register/login/refresh automático/logout), sesiones
-  propias, y verificación local de JWT (ES256 vía JWKS).
+- `@gateward/sdk` — auth de usuario (register/login/refresh automático/logout) y sesiones
+  propias.
 - `@gateward/sdk/server` — server-to-server con API key (`X-API-Key`): `sendEvent`,
-  `listEvents`, `getUserMetadata`/`updateUserMetadata`, y `verifyToken`.
+  `listEvents`, `getUserMetadata`/`updateUserMetadata`, y verificación local de tokens (ES256 vía
+  JWKS): `verifyToken` o, sin API key, `JwtVerifier`.
 - `@gateward/sdk/react` — `<GatewardProvider>` + `useAuth()` / `useUser()`, más los hooks de
   lista de espera, listas y formularios (`useWaitlist`, `useSubscription(s)`, `useForm`).
 - `@gateward/sdk/next` — gating SSR por cookie marcadora (Next middleware, Remix,
