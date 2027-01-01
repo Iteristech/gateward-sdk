@@ -46,6 +46,9 @@ export interface EnrollMfaOptions {
  *  no lock kept both from refreshing. */
 const RACE_SETTLE_MS = 500;
 
+/** Short enough to ask twice within the 30 s the Core repeats an answer. */
+const REFRESH_TIMEOUT_MS = 20_000;
+
 /** Shared token lifecycle for every authenticated client: persistence,
  *  single-flight refresh, logout, and a 401-retrying authed request.
  *  Design notes in docs/ARCHITECTURE/SESSION.md. */
@@ -58,6 +61,10 @@ export abstract class AuthSession {
   private readonly emitter = new AuthStateEmitter();
   private cachedUser: GatewardUser | null = null;
   private userInFlight: Promise<GatewardUser> | null = null;
+  /** Changes with the person: an answer about the previous one is not kept. */
+  private owner = {};
+  /** A renewed pair the storage did not take, and the spent one it still holds. */
+  private unsaved: { tokens: TokenSet; spent: string } | null = null;
   private signingOut = false;
 
   private unsubscribeStorage: (() => void) | null = null;
@@ -103,7 +110,7 @@ export abstract class AuthSession {
    *  an expired access token first. Always ends the local session and never
    *  rejects because of the server: pass `onRevokeError` to hear about it. */
   async logout(opts: LogoutOptions = {}): Promise<void> {
-    const ending = await this.storage.get();
+    const ending = await this.stored();
     let failure: unknown;
     this.signingOut = true;
     try {
@@ -114,7 +121,7 @@ export abstract class AuthSession {
       this.signingOut = false;
     }
 
-    const left = await this.storage.get();
+    const left = await this.stored();
     if (!ending || !left || !isOtherSession(ending, left.accessToken)) {
       await this.storage.clear();
       this.forget("signed_out");
@@ -156,12 +163,17 @@ export abstract class AuthSession {
   async updateProfile(
     metadata: Record<string, unknown>,
   ): Promise<GatewardUser> {
+    const { owner } = this;
     const user = await this.authedRequest<GatewardUser>(
       "PATCH",
       "/v1/auth/me",
       { body: { metadata } },
     );
-    this.cachedUser = user;
+    if (owner === this.owner) {
+      this.cachedUser = user;
+      // A read that began before the change would bring back what it was.
+      this.userInFlight = null;
+    }
     return user;
   }
 
@@ -274,7 +286,7 @@ export abstract class AuthSession {
    *  `usedAccessToken` was read. Rejects if another user signed in meanwhile,
    *  so their token never replays this user's request. */
   async refreshIfStale(usedAccessToken: string): Promise<TokenSet> {
-    const current = await this.storage.get();
+    const current = await this.stored();
     const next =
       current && current.accessToken !== usedAccessToken
         ? current
@@ -288,7 +300,7 @@ export abstract class AuthSession {
   /** A valid access token, refreshing first if it is missing/near expiry.
    *  Throws {@link GatewardError} (401) when there is no session. */
   async getAccessToken(): Promise<string> {
-    const current = await this.storage.get();
+    const current = await this.stored();
     if (!current) throw notAuthenticated();
     if (this.isExpiring(current)) {
       return (await this.runRefresh()).accessToken;
@@ -343,15 +355,37 @@ export abstract class AuthSession {
       refreshToken: tokens.refresh_token,
       expiresAt: expiryOf(tokens),
     };
-    await this.storage.set(set);
+    await this.save(set, event);
     // A login can be a different user; a refresh never is.
     if (event !== "token_refreshed") this.dropUser();
     this.emitter.emit({ event, tokens: set });
     return set;
   }
 
+  /** The Core already spent the old refresh token, so a full or blocked storage
+   *  must not lose the new pair. A sign-in that can't be stored does fail. */
+  private async save(tokens: TokenSet, event: AuthEvent): Promise<void> {
+    try {
+      await this.storage.set(tokens);
+      this.unsaved = null;
+    } catch (err) {
+      if (event !== "token_refreshed") throw err;
+      const spent = (await this.storage.get())?.refreshToken;
+      if (!spent) throw err;
+      this.unsaved = { tokens, spent };
+    }
+  }
+
+  /** What is stored, or the newer pair it could not take. What another tab wrote wins. */
+  private async stored(): Promise<TokenSet | null> {
+    const kept = await this.storage.get();
+    const { unsaved } = this;
+    return unsaved && kept?.refreshToken === unsaved.spent ? unsaved.tokens : kept;
+  }
+
   /** Drop every trace of the session locally and announce it. */
   private forget(event: Extract<AuthEvent, "signed_out" | "session_expired">) {
+    this.unsaved = null;
     this.dropUser();
     this.emitter.emit({ event, tokens: null });
   }
@@ -361,6 +395,7 @@ export abstract class AuthSession {
   protected dropUser(): void {
     this.cachedUser = null;
     this.userInFlight = null;
+    this.owner = {};
   }
 
   private isExpiring(tokens: TokenSet): boolean {
@@ -379,7 +414,7 @@ export abstract class AuthSession {
   }
 
   private async doRefresh(): Promise<TokenSet> {
-    const before = await this.storage.get();
+    const before = await this.stored();
     if (!before) throw notAuthenticated();
     return withTabLock(this.storage.lockName, (exclusive) =>
       this.rotate(before, exclusive),
@@ -389,7 +424,7 @@ export abstract class AuthSession {
   /** The stored pair is read again before sending, before dropping the session
    *  and before saving: another tab may have changed it at any of those points. */
   private async rotate(before: TokenSet, exclusive: boolean): Promise<TokenSet> {
-    const current = await this.storage.get();
+    const current = await this.stored();
     if (!current) throw notAuthenticated();
     if (current.refreshToken !== before.refreshToken) return current;
 
@@ -399,7 +434,7 @@ export abstract class AuthSession {
     } catch (err) {
       const dead = isUnauthorized(err);
       if (dead && !exclusive) await new Promise((r) => setTimeout(r, RACE_SETTLE_MS));
-      const latest = await this.storage.get();
+      const latest = await this.stored();
       if (latest && latest.refreshToken !== current.refreshToken) return latest;
       if (!latest) throw notAuthenticated();
       if (!dead) throw err;
@@ -410,7 +445,7 @@ export abstract class AuthSession {
       throw err;
     }
 
-    const latest = await this.storage.get();
+    const latest = await this.stored();
     if (!latest) throw notAuthenticated();
     if (isOtherSession(latest, tokens.access_token)) return latest;
     return this.persist(tokens, "token_refreshed");
@@ -422,12 +457,13 @@ export abstract class AuthSession {
     const ask = () =>
       this.http.request<TokenResponse>("POST", "/v1/auth/refresh", {
         body: { refresh_token: refreshToken },
+        timeoutMs: REFRESH_TIMEOUT_MS,
       });
     try {
       return await ask();
     } catch (err) {
       if (!isAnswerLost(err)) throw err;
-      if ((await this.storage.get())?.refreshToken !== refreshToken) throw err;
+      if ((await this.stored())?.refreshToken !== refreshToken) throw err;
       return ask();
     }
   }

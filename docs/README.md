@@ -21,8 +21,7 @@ Este SDK cubre la superficie de **cliente/integrador**, incluida la gestión de 
 app con API key (invitaciones, lista de espera, miembros, listas, formularios en
 `@gateward/sdk/server`). El **control-plane** (ecosystems, identity pools, apps, api keys,
 proveedores de email, webhooks) vive en el dashboard, sobre el primitivo `AuthSession` que este
-paquete exporta. Por eso `openapi.json` trae 88 paths y el SDK envuelve solo los que no son de
-control-plane.
+paquete exporta. Por eso `openapi.json` trae más paths de los que el SDK envuelve.
 
 ## Documentos
 

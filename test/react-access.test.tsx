@@ -64,6 +64,44 @@ describe("useWaitlist", () => {
     act(() => result.current.reset());
     expect(result.current.status).toBe("idle");
   });
+
+  it("sends a double click once, and is ready again afterwards", async () => {
+    const { Wrapper, calls } = wrapperFor([{ status: 202, json: {} }, { status: 202, json: {} }]);
+    const { result } = renderHook(() => useWaitlist(), { wrapper: Wrapper });
+    await act(async () => {
+      const { join } = result.current;
+      expect(await Promise.all([join("ana@app.com"), join("ana@app.com")])).toEqual([true, false]);
+    });
+    expect(calls).toHaveLength(1);
+    expect(result.current.status).toBe("done");
+    await act(async () => expect(await result.current.join("bea@app.com")).toBe(true));
+    expect(calls).toHaveLength(2);
+  });
+
+  it("keeps its state after a reset in the middle of a request", async () => {
+    const { Wrapper } = wrapperFor([{ status: 202, json: {} }]);
+    const { result } = renderHook(() => useWaitlist(), { wrapper: Wrapper });
+    await act(async () => {
+      const sent = result.current.join("ana@app.com");
+      result.current.reset();
+      await sent;
+    });
+    expect(result.current.status).toBe("idle");
+  });
+});
+
+it.each([
+  ["useWaitlist", () => useWaitlist()],
+  ["useSubscription", () => useSubscription("news")],
+  ["useSubscriptions", () => useSubscriptions()],
+  ["useForm", () => useForm("contact")],
+] as Array<[string, () => unknown]>)("%s returns the same object while nothing changed", async (_, hook) => {
+  const { Wrapper } = wrapperFor([{ json: { slug: "contact", name: "Contact", fields: [] } }]);
+  const { result, rerender } = renderHook(hook, { wrapper: Wrapper });
+  await act(async () => new Promise((r) => setTimeout(r, 5)));
+  const before = result.current;
+  rerender();
+  expect(result.current).toBe(before);
 });
 
 describe("useSubscription", () => {
@@ -120,14 +158,13 @@ describe("useSubscriptions", () => {
     expect(result.current.lists).toBeNull();
   });
 
-  it("loads the lists once signed in and re-reads after a change", async () => {
+  it("loads the lists once signed in and shows a change without reading them again", async () => {
     const list = (status: string) => ({ json: [{ slug: "news", name: "News", description: null, status }] });
-    const { Wrapper, auth } = wrapperFor([
+    const { Wrapper, auth, calls } = wrapperFor([
       { json: { access_token: fakeAccessToken(future()), refresh_token: "r", token_type: "Bearer", expires_in: 900 } },
       meResponse,
       list("none"),
       { json: { status: "subscribed" } },
-      list("subscribed"),
     ]);
     const { result } = renderHook(() => useSubscriptions(), { wrapper: Wrapper });
     await act(async () => {
@@ -135,9 +172,10 @@ describe("useSubscriptions", () => {
     });
     await waitFor(() => expect(result.current.lists?.[0]?.status).toBe("none"));
     await act(async () => {
-      await result.current.set("news", true);
+      expect(await result.current.set("news", true)).toBe(true);
     });
-    await waitFor(() => expect(result.current.lists?.[0]?.status).toBe("subscribed"));
+    expect(result.current.lists?.[0]?.status).toBe("subscribed");
+    expect(calls).toHaveLength(4);
   });
 
   it("does not keep the lists of the previous person", async () => {

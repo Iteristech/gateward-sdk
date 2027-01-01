@@ -164,6 +164,12 @@ Lo que el lock no cubre:
   rotar y el par nuevo existe solo allá. Durante 30 s repite esa misma respuesta, así que el SDK la pide otra vez, una
   sola, y solo si nadie cambió el par guardado: si otra pestaña ya renovó, usa ese. Si tampoco llega, el par viejo se queda guardado y sirve hasta que pasen esos 30 s; después, usarlo cierra la sesión.
 
+- **Un storage que no acepta el par nuevo** (lleno o bloqueado): el Core ya gastó el viejo, así que el nuevo vive en memoria y
+  se guarda en el siguiente refresh que se pueda. Recargar la página antes de eso sí pierde la sesión. Un login que no se puede
+  guardar falla a la vista.
+
+Cada intento del refresh espera 20 s como mucho, para que el segundo entre en esos 30 s.
+
 El par se relee también antes de guardar. Si la sesión se cerró mientras el refresh estaba en
 vuelo, la respuesta se descarta: guardarla resucitaría la sesión. Y un reintento tras 401 se
 cancela si el `sub` guardado cambió, para no mandar la petición de un usuario con el token de otro.

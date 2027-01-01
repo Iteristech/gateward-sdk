@@ -3,10 +3,10 @@
 export async function withDeadline<T>(
   doing: string,
   run: (signal: AbortSignal | undefined) => Promise<T>,
-  ms: number | undefined,
+  ms: number,
   signal?: AbortSignal,
 ): Promise<T> {
-  if (!ms) return run(signal);
+  if (!Number.isFinite(ms)) return run(signal);
   const abort = new AbortController();
   const follow = () => abort.abort(signal?.reason);
   if (signal?.aborted) follow();

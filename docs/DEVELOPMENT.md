@@ -4,7 +4,7 @@ Setup, gate, contrato y flujo de trabajo. Uso del paquete en el [README](../READ
 
 ## Setup
 
-Node 20 o 22, los dos que prueba CI, y pnpm 10.
+Node 20, 22 o 24, los que prueba CI, y pnpm 10.
 
 ```bash
 pnpm install --frozen-lockfile
@@ -12,8 +12,7 @@ pnpm install --frozen-lockfile
 
 ## Gate
 
-Lo mismo que corre CI en `.github/workflows/ci.yml`, en este orden. Ejecutado el
-2026-12-30 en Node 22: los cuatro pasaron.
+Lo mismo que corre CI en `.github/workflows/ci.yml`, en este orden.
 
 ```bash
 pnpm typecheck
@@ -22,7 +21,7 @@ pnpm test
 pnpm build
 ```
 
-CI lo corre en Node 20 y 22. Un PR no se mergea en rojo. `pnpm dev` y `pnpm test:watch`
+CI lo corre en Node 20, 22 y 24, y repite las pruebas con React 18, el más viejo que acepta el paquete. Un PR no se mergea en rojo. `pnpm dev` y `pnpm test:watch`
 son para iterar, no cuentan como gate.
 
 ## Contra un Core real
@@ -55,8 +54,7 @@ pnpm typecheck && pnpm test && pnpm build
 `gen:contract` ejecuta el binario `dump_openapi` del Core con cargo, así que necesita
 `../gateward-core` clonado al lado y en la rama `main` actualizada. No necesita un Core
 corriendo. `pnpm gen:types` regenera solo los tipos a partir del `openapi.json` actual.
-Regenerado el 2026-12-26 con el Core 0.10.0 (108 paths): suma bloqueos, alertas y el cierre de todas
-las sesiones de una app, que son de administración. Regenerar no es por sí solo un release: ver
+Con qué Core se hizo la última vez lo dice el `CHANGELOG.md`. Regenerar no es por sí solo un release: ver
 [GUIDES/RELEASING.md](./GUIDES/RELEASING.md).
 
 ## Ramas y PR
@@ -77,5 +75,5 @@ Están en [CONVENTIONS.md](./CONVENTIONS.md).
 - GitHub no deja fusionar a `main`, `stg` ni `prod` sin `build (20)` y `build (22)` en verde. Si cambia el nombre de un job, hay que cambiarlo
   también en la regla «CI en verde para fusionar». `audit` no está en ella porque solo corre al cambiar dependencias: se revisa a mano.
 - Nunca `pull_request_target` con checkout del código del PR: daría secrets y permisos de escritura a código no confiable.
-- Los workflows llevan `timeout-minutes` y `concurrency`, y no usan caches en runners efímeros. Leen el repo y nada más; solo `release.yml` puede escribir. El checkout no deja guardado el token.
-- `release.yml` corre solo con tags `v*.*.*` y exige que el tag coincida con `package.json`.
+- Los workflows llevan `timeout-minutes` y `concurrency`, y no usan caches en runners efímeros. Leen el repo y nada más; solo el job `github` de `release.yml` puede escribir, y ese no corre código del repo. El checkout no deja guardado el token.
+- `release.yml` corre solo con tags `v*.*.*`, y exige que el commit esté en `main` y que el tag coincida con `package.json`.

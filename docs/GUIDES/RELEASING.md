@@ -65,8 +65,10 @@ git tag v0.2.0 && git push origin v0.2.0
 ```
 
 El tag dispara `.github/workflows/release.yml`, que **falla antes de tocar npm**
-si el tag no coincide con `package.json`, y luego corre typecheck, tests y build
-antes de publicar.
+si el commit no está en `main` o el tag no coincide con `package.json`, y luego corre
+typecheck, lint, tests y build antes de publicar. Son tres jobs: el que instala y compila no
+puede escribir en el repo ni ve el token de npm, y los que publican reciben el tarball ya hecho.
+El de npm corre en un runner de GitHub porque npm no acepta la firma de procedencia de uno propio.
 
 ## Si algo sale mal
 

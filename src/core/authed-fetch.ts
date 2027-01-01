@@ -36,10 +36,10 @@ export function createAuthedFetch(
   return (async (input: RequestInfo | URL, init?: RequestInit) => {
     if (!shouldSign(urlOf(input), origins)) return base(input, init);
 
-    // Signing consumes a Request's body, so the retry needs its own copy.
-    const replay = isRequest(input) ? input.clone() : null;
-
     const token = await tokenOrNull(session);
+    // Signing consumes a Request's body, so the retry needs its own copy.
+    const spent = token && retryOn401 && isRequest(input) && input.body !== null;
+    const replay = spent ? input.clone() : input;
     const [firstInput, firstInit] = sign(input, init, token);
     const first = await base(firstInput, firstInit);
 
@@ -59,7 +59,7 @@ export function createAuthedFetch(
     if (isStream(init?.body)) return first;
     // Unread, it would hold its connection until collected.
     first.body?.cancel?.().catch(() => {});
-    const [retryInput, retryInit] = sign(replay ?? input, init, fresh);
+    const [retryInput, retryInit] = sign(replay, init, fresh);
     return base(retryInput, retryInit);
   }) as FetchLike;
 }

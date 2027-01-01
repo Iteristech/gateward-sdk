@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, afterEach } from "vitest";
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, renderHook, screen, waitFor } from "@testing-library/react";
 
 import { GatewardAuth } from "../src/index.js";
 import { GatewardProvider, useAuth } from "../src/react.js";
@@ -189,6 +189,34 @@ describe("GatewardProvider", () => {
     await act(async () => answerAna());
 
     expect(text("email")).toBe("bob@app.com");
+  });
+
+  it("does not bring back who signed out while their profile was being saved", async () => {
+    const { fetch: stub } = stubFetch([tokenResponse(), meResponse(), meResponse(), { status: 204 }]);
+    let answer = () => {};
+    const late = new Promise<void>((done) => (answer = done));
+    const fetch = (async (input: string, init?: RequestInit) => {
+      const res = await stub(input, init);
+      if (init?.method === "PATCH") await late;
+      return res;
+    }) as typeof globalThis.fetch;
+    const auth = new GatewardAuth({ baseUrl: BASE, appId: APP, fetch });
+    await auth.login("ana@app.com", "pw");
+    const { result } = renderHook(() => useAuth(), {
+      wrapper: ({ children }) => <GatewardProvider auth={auth}>{children}</GatewardProvider>,
+    });
+    await waitFor(() => expect(result.current.status).toBe("authenticated"));
+
+    const saving = result.current.updateProfile({ display_name: "Ana Q" });
+    await act(async () => new Promise((r) => setTimeout(r, 5)));
+    await act(() => result.current.logout());
+    await act(async () => {
+      answer();
+      await saving;
+    });
+
+    expect(result.current.user).toBeNull();
+    expect(result.current.status).toBe("unauthenticated");
   });
 
   it("picks up a login that happens after mount", async () => {

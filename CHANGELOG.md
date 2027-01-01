@@ -9,6 +9,28 @@ que el SDK expone es `minor`; cambiar la firma de un método existente es
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-31
+
+### Cambiado
+
+- Toda petición tiene límite de tiempo: 30 s en `GatewardAuth` y 65 s en `GatewardServer`. Antes, un Core que no contestaba dejaba la app en
+  `loading` para siempre. Se cambia con `timeoutMs`; `0` lo quita (SDK-095).
+- `join`, `subscribe` y `submit` de los hooks mandan una sola petición aunque haya doble clic: la segunda llamada resuelve `false` (SDK-095).
+- `setSubscription()` resuelve con el estado nuevo de la lista, y `useSubscriptions().set` lo muestra sin volver a pedir las listas (SDK-095).
+- El CI prueba también Node 24 y React 18, el más viejo que acepta el paquete (CI-005).
+- Los hooks devuelven el mismo objeto mientras nada cambie: se pueden poner en las dependencias de un efecto (SDK-095).
+
+- Contrato al día con el Core 0.19.0: un código equivocado trae `code: "wrong_code"` y un enlace vencido o usado, `code: "invalid_token"`.
+  Léelo en `error.code` en vez del texto. Esta versión también funciona con el Core 0.18.0, que no los manda.
+
+### Corregido
+
+- Un `updateProfile()` que contesta tarde ya no deja en caché, ni en pantalla, a quien ya salió (SDK-095).
+- Si el navegador no puede guardar el par renovado (almacenamiento lleno o bloqueado), la sesión sigue con él en memoria (SDK-095).
+- `GatewardError.message` cita solo el principio de una página que no es del Core, como la de un proxy. Entera está en `body` (SDK-095).
+- La espera entre reintentos ya no deja un `listener` en el `signal` de quien llama, y `createFetch()` solo copia un `Request` cuando lo puede
+  tener que reenviar (SDK-095).
+
 ## [0.12.0] - 2026-12-31
 
 ### Cambiado

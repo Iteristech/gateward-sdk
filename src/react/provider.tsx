@@ -234,7 +234,9 @@ export function GatewardProvider({
 
   const updateProfile = useCallback(
     async (metadata: Record<string, unknown>): Promise<void> => {
-      setUser(await run(() => client.updateProfile(metadata)));
+      const me = await run(() => client.updateProfile(metadata));
+      // Nobody, or somebody else, may be signed in by now.
+      setUser((now) => (now?.user_id === me.user_id ? me : now));
     },
     [client, run],
   );

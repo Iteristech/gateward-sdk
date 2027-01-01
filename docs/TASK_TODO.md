@@ -10,26 +10,20 @@
 Cada tarea dice qué, dónde y cuándo está hecha. `Onboarding: si` marca una buena primera
 tarea (chica e independiente); DIST-001 y PY-001 las hace el equipo core.
 
-## Estado `updated: 2026-12-24`
+## Estado `updated: 2026-12-31`
 
-Superficie de cliente/integrador **completa contra el contrato** del Core (109 paths en
-`openapi.json`, contados el 2026-12-26): auth, perfil propio, password, email, borrado de cuenta,
-sesiones, roles de app, config pública con guarda de environment, eventos y verificación de JWT.
-`GatewardServer` cubre además la gestión de acceso de una app (invitaciones, lista de espera,
-miembros y roles, listas, notificaciones y formularios). Lo no cubierto es el control-plane
-(ecosystems, identity pools, apps, api keys, proveedores de email, webhooks), que vive en el
-dashboard.
+Superficie de cliente/integrador **completa contra el contrato** del Core: auth, perfil propio, password, email, borrado de
+cuenta, sesiones, roles de app, config pública con guarda de environment, eventos y verificación de JWT. `GatewardServer` cubre
+además la gestión de acceso de una app (invitaciones, lista de espera, miembros y roles, listas, notificaciones y formularios).
+Lo no cubierto es el control-plane (ecosystems, identity pools, apps, api keys, proveedores de email, webhooks), que vive en el
+dashboard. Qué trae cada versión está en el [CHANGELOG](../CHANGELOG.md).
 
-`v0.5.1`: 246 tests en 20 archivos, 4 entries (`index`, `server`,
-`react`, `next`). Typecheck, tests y build pasaron el 2026-12-26. CI en Node 20 y 22 (runners
-Strongback `sbk-small`; los PRs de forks caen a `ubuntu-latest`).
+El demo (`gateward-sdk-demo`) ejercita **toda** la superficie, incluida la guarda de environment, el cambio de email en dos
+pasos y el borrado de cuenta.
 
-El demo (`gateward-sdk-demo` #2) ejercita **toda** la superficie, incluida la guarda de
-environment, el cambio de email en dos pasos y el borrado de cuenta.
+Distribución: cada tag tiene GitHub Release con el tarball instalable por URL. Próximo paso: que la app piloto lo aplique y
+**publicar en npm** (DIST-001, faltan la org y el token). Su feedback manda sobre el resto del backlog.
 
-Distribución: cada tag, de `v0.1.0` a `v0.5.1`, tiene GitHub Release con el tarball instalable por
-URL. Próximo paso: que la app piloto lo aplique y **publicar en npm** (DIST-001, faltan la org y
-el token). Su feedback manda sobre el resto del backlog.
 ---
 
 ## Priority 1 — Desbloquear la primera integración
@@ -37,7 +31,7 @@ el token). Su feedback manda sobre el resto del backlog.
 ### DIST-001: Distribución pública `added: 2026-08-03`
 - [ ] Crear la org `gateward` en npm y el secret `NPM_TOKEN`.
 - [ ] Primer `npm publish` — lo corre una persona, no CI (irreversible).
-- Verificado 2026-12-01: `npm view @gateward/sdk` sigue en 404 (ya lo era el 2026-10-15). El tarball se instala por URL del GitHub Release (`v0.2.0` es el último), sin npm.
+- Verificado 2026-12-01: `npm view @gateward/sdk` sigue en 404 (ya lo era el 2026-10-15). El tarball se instala por URL del GitHub Release, sin npm.
 - Onboarding: no (irreversible, lo hace el equipo core).
 - Hecho cuando: `npm view @gateward/sdk` devuelve la versión.
 - Verificado 2026-10-15: `pnpm publish --dry-run --no-git-checks` pasa typecheck, tests y build, y el tarball solo trae `dist/`, README, LICENSE y CHANGELOG.
