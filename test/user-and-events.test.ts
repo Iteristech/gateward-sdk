@@ -410,14 +410,15 @@ describe("account lifecycle", () => {
   /// Confirming revokes every session in the pool, so the stored tokens are
   /// already dead — keeping them would leave the UI signed in over nothing.
   it("verifyEmailChange clears the local session", async () => {
-    const { fetch } = stubFetch([tokenResponse(future()), { status: 204 }]);
+    const { fetch, calls } = stubFetch([tokenResponse(future()), { status: 204 }]);
     const auth = new GatewardAuth({ baseUrl: BASE, appId: APP, fetch });
     await auth.login("ana@app.com", "pw");
     const seen: AuthStateChange[] = [];
     auth.onAuthStateChange((c) => seen.push(c));
 
-    await auth.verifyEmailChange("tok-123");
+    await auth.verifyEmailChange("tok-123", "pw");
 
+    expect(calls[1]!.body).toEqual({ token: "tok-123", password: "pw" });
     expect(seen.map((c) => c.event)).toEqual(["signed_out"]);
     await expect(auth.getAccessToken()).rejects.toThrow();
   });

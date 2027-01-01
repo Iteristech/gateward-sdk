@@ -6,7 +6,7 @@
     "license": {
       "name": "Proprietary"
     },
-    "version": "0.17.0"
+    "version": "0.18.0"
   },
   "paths": {
     "/.well-known/jwks.json": {
@@ -9196,7 +9196,17 @@
             "description": "Email verified successfully"
           },
           "400": {
-            "description": "Invalid or expired token",
+            "description": "Invalid or expired token, or the password is missing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not the password of the account: whoever reads the mailbox sets theirs with forgot-password. The token still works",
             "content": {
               "application/json": {
                 "schema": {
@@ -9236,7 +9246,7 @@
         "tags": [
           "auth"
         ],
-        "summary": "Step two. Unauthenticated on purpose: the token is the authorization, and\nthe link is opened wherever the new inbox is read — often another device.",
+        "summary": "Step two. Unauthenticated on purpose: the link is opened wherever the new inbox is read, often\nanother device. SEC-021: the password goes with it, or someone who reads a code they did not ask\nfor would verify their address in the account of a stranger.",
         "description": "Every session in the pool is revoked, same as a password reset (§11.2):\nthe login identifier just changed, and anyone still holding a session was\nauthenticated against the old one.",
         "operationId": "verify_email_change",
         "requestBody": {
@@ -9254,7 +9264,17 @@
             "description": "Email changed, sessions revoked"
           },
           "400": {
-            "description": "Invalid/expired token or no pending change",
+            "description": "Invalid/expired token, no pending change, or the password is missing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not the password of the account that asked for the change. The token still works",
             "content": {
               "application/json": {
                 "schema": {
@@ -16056,6 +16076,13 @@
           "token"
         ],
         "properties": {
+          "password": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Required whenever the account has a password, as when the change was asked for."
+          },
           "token": {
             "type": "string"
           }
@@ -16067,6 +16094,13 @@
           "token"
         ],
         "properties": {
+          "password": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The password of the account. Needed the first time its address is proved; the code that adds\nan app to an account (`app_join`) goes without it."
+          },
           "token": {
             "type": "string"
           }
