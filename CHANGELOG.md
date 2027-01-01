@@ -9,6 +9,10 @@ que el SDK expone es `minor`; cambiar la firma de un método existente es
 
 ## [Unreleased]
 
+### Cambiado
+
+- Tipos al día con el Core 0.19.2: un campo que puede ser nulo se escribe `X | null` y ya no `null | X`. Es el mismo tipo (SDK-133).
+
 ## [0.14.0] - 2027-01-01
 
 ### Cambiado

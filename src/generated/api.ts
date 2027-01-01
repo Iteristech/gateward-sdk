@@ -2200,7 +2200,7 @@ export interface components {
         AdminSessionSummary: {
             /** Format: uuid */
             app_id?: string | null;
-            client_info?: null | components["schemas"]["ClientInfo"];
+            client_info?: components["schemas"]["ClientInfo"] | null;
             /** Format: date-time */
             created_at: string;
             device_id?: string | null;
@@ -2211,7 +2211,7 @@ export interface components {
             last_seen_at: string;
             /** Format: date-time */
             revoked_at?: string | null;
-            risk?: null | components["schemas"]["SignInRisk"];
+            risk?: components["schemas"]["SignInRisk"] | null;
             status: string;
             user_agent?: string | null;
             /** Format: uuid */
@@ -2326,7 +2326,7 @@ export interface components {
         AppConfigResponse: {
             /** Format: uuid */
             app_id: string;
-            captcha?: null | components["schemas"]["AppCaptchaConfig"];
+            captcha?: components["schemas"]["AppCaptchaConfig"] | null;
             /**
              * @description `production` | `test` | `staging` | `development`. Constrained in the
              *     schema (migration 0028) — an SDK can safely refuse to start when this
@@ -2510,7 +2510,7 @@ export interface components {
         ConfirmResponse: {
             /** @description One use each, for when the phone is lost. Not shown again. */
             recovery_codes: string[];
-            session?: null | components["schemas"]["TokenResponse"];
+            session?: components["schemas"]["TokenResponse"] | null;
         };
         ConfirmSubscriptionRequest: {
             token: string;
@@ -2575,18 +2575,18 @@ export interface components {
             ecosystem_id: string;
             /** @description EMAIL-003. `#rrggbb`, for the bar above every email. */
             email_color?: string | null;
-            email_locale?: null | components["schemas"]["EmailLocale"];
+            email_locale?: components["schemas"]["EmailLocale"] | null;
             /** @description EMAIL-003. An `https` image, shown 40 px high at the top of every email. */
             email_logo_url?: string | null;
             environment?: string;
             identity_mode: components["schemas"]["IdentityMode"];
             /** Format: uuid */
             identity_pool_id: string;
-            mfa_policy?: null | components["schemas"]["MfaPolicy"];
+            mfa_policy?: components["schemas"]["MfaPolicy"] | null;
             name: string;
-            password_policy?: null | components["schemas"]["PasswordPolicy"];
+            password_policy?: components["schemas"]["PasswordPolicy"] | null;
             redirect_urls?: string[];
-            registration_mode?: null | components["schemas"]["RegistrationMode"];
+            registration_mode?: components["schemas"]["RegistrationMode"] | null;
             /**
              * @description Whether registration leaves the account unverified and email-gated.
              *     Omitted means `true` — the historical behaviour.
@@ -2901,7 +2901,7 @@ export interface components {
             user_id?: string | null;
         };
         ImportUser: {
-            account_status?: null | components["schemas"]["AccountStatus"];
+            account_status?: components["schemas"]["AccountStatus"] | null;
             email: string;
             /**
              * @description Imported users come from a system where they already existed, so it
@@ -2916,7 +2916,7 @@ export interface components {
              *     becoming a user who can never log in.
              */
             password_hash: string;
-            role?: null | components["schemas"]["MembershipRole"];
+            role?: components["schemas"]["MembershipRole"] | null;
         };
         ImportUsersRequest: {
             /** Format: uuid */
@@ -2932,7 +2932,7 @@ export interface components {
         };
         InvitationInput: {
             email: string;
-            role?: null | components["schemas"]["MembershipRole"];
+            role?: components["schemas"]["MembershipRole"] | null;
         };
         InvitationResponse: {
             /** Format: date-time */
@@ -3012,7 +3012,7 @@ export interface components {
             findings: components["schemas"]["LaunchFinding"][];
         };
         LaunchFinding: {
-            app?: null | components["schemas"]["LaunchCheckApp"];
+            app?: components["schemas"]["LaunchCheckApp"] | null;
             check: components["schemas"]["LaunchCheck"];
             /** Format: int64 */
             count?: number | null;
@@ -3091,7 +3091,7 @@ export interface components {
             offset?: number | null;
             /** @description Case-insensitive substring match on email (`?q=term`). */
             q?: string | null;
-            status?: null | components["schemas"]["AccountStatus"];
+            status?: components["schemas"]["AccountStatus"] | null;
         };
         Liveness: {
             status: string;
@@ -3123,7 +3123,7 @@ export interface components {
             created_at: string;
             email: string;
             email_verified: boolean;
-            membership_role?: null | components["schemas"]["MembershipRole"];
+            membership_role?: components["schemas"]["MembershipRole"] | null;
             /**
              * @description The caller's own `app_memberships.local_metadata` — `{}` when the
              *     session isn't app-scoped.
@@ -3555,7 +3555,7 @@ export interface components {
             ids?: string[] | null;
             /** @description Also release entries that never confirmed their address. Default false. */
             include_unconfirmed?: boolean;
-            role?: null | components["schemas"]["MembershipRole"];
+            role?: components["schemas"]["MembershipRole"] | null;
             /**
              * @description Default true. With false nothing is mailed and the codes come back in
              *     the response, for apps that deliver them themselves.
@@ -3696,7 +3696,7 @@ export interface components {
          *     one is in their mailbox, for `/v1/auth/reset-password`.
          */
         SignInRefused: {
-            captcha?: null | components["schemas"]["CaptchaChallenge"];
+            captcha?: components["schemas"]["CaptchaChallenge"] | null;
             /** @description Goes back to `/v1/auth/login/code` with the mailed code. Good for 10 minutes. */
             confirm_token?: string | null;
             enrolled?: boolean | null;
@@ -3716,7 +3716,7 @@ export interface components {
         StatusCause: "suspicious" | "compromised" | "abuse" | "other";
         StatusChange: {
             by_platform_admin: boolean;
-            cause?: null | components["schemas"]["StatusCause"];
+            cause?: components["schemas"]["StatusCause"] | null;
             /**
              * Format: uuid
              * @description Missing for an API key when a platform admin did it.
@@ -3851,15 +3851,15 @@ export interface components {
             confirm_risky_sign_in?: boolean | null;
             /** @description `#rrggbb`. An empty text removes it. */
             email_color?: string | null;
-            email_locale?: null | components["schemas"]["EmailLocale"];
+            email_locale?: components["schemas"]["EmailLocale"] | null;
             /** @description An `https` image. An empty text removes it. */
             email_logo_url?: string | null;
             environment?: string | null;
-            mfa_policy?: null | components["schemas"]["MfaPolicy"];
+            mfa_policy?: components["schemas"]["MfaPolicy"] | null;
             name?: string | null;
-            password_policy?: null | components["schemas"]["PasswordPolicy"];
+            password_policy?: components["schemas"]["PasswordPolicy"] | null;
             redirect_urls?: string[] | null;
-            registration_mode?: null | components["schemas"]["RegistrationMode"];
+            registration_mode?: components["schemas"]["RegistrationMode"] | null;
             require_email_verification?: boolean | null;
             status?: string | null;
             waitlist_confirm_email?: boolean | null;
@@ -3882,7 +3882,7 @@ export interface components {
         UpdateUserStatus: {
             /** @description `blocked` (for now), `banned` (for good) or `active`. */
             account_status: components["schemas"]["AccountStatus"];
-            cause?: null | components["schemas"]["StatusCause"];
+            cause?: components["schemas"]["StatusCause"] | null;
             /**
              * @description Required to block or ban, and kept in the history of the account. When reactivating, why it
              *     is fine again.
@@ -5063,7 +5063,7 @@ export interface operations {
                  * @description Filter by account status (e.g. `blocked`) — server-side so the
                  *     dashboard doesn't fetch everything to show blocked users.
                  */
-                status?: null | components["schemas"]["AccountStatus"];
+                status?: components["schemas"]["AccountStatus"] | null;
                 /** @description Case-insensitive substring match on email (`?q=term`). */
                 q?: string | null;
                 /** @description 200 at most, and 20 for an API key. */
