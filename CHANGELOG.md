@@ -9,6 +9,8 @@ que el SDK expone es `minor`; cambiar la firma de un método existente es
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-31
+
 ### Cambiado
 
 - Toda petición tiene límite de tiempo: 30 s en `GatewardAuth` y 65 s en `GatewardServer`. Antes, un Core que no contestaba dejaba la app en
@@ -17,6 +19,9 @@ que el SDK expone es `minor`; cambiar la firma de un método existente es
 - `setSubscription()` resuelve con el estado nuevo de la lista, y `useSubscriptions().set` lo muestra sin volver a pedir las listas (SDK-095).
 - El CI prueba también Node 24 y React 18, el más viejo que acepta el paquete (CI-005).
 - Los hooks devuelven el mismo objeto mientras nada cambie: se pueden poner en las dependencias de un efecto (SDK-095).
+
+- Contrato al día con el Core 0.19.0: un código equivocado trae `code: "wrong_code"` y un enlace vencido o usado, `code: "invalid_token"`.
+  Léelo en `error.code` en vez del texto. Esta versión también funciona con el Core 0.18.0, que no los manda.
 
 ### Corregido
 
