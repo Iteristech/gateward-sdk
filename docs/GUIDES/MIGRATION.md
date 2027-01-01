@@ -195,6 +195,8 @@ export default {
 - `customJwt` y no `domain`: la documentación de Convex dice que ahí acepta ES256, que
   es como firma Gateward. No quites `applicationID`: sin él, Convex aceptaría el token
   de cualquier otra app del mismo Core.
+- Convex exige `kid`, `alg` y `typ` en el header del token, y `sub`, `iss` y `exp` en el
+  payload. El de Gateward los trae todos.
 - `issuer` debe ser **igual** al `JWT_ISSUER` del Core que firma ([OIDC_VERIFICATION](../../../gateward-core/docs/GUIDES/OIDC_VERIFICATION.md)).
 - Stg y prod son Cores distintos con llaves e issuer distintos. Un deployment de
   Convex apunta a uno solo; el valor va en variables de entorno de Convex, no en el código.
