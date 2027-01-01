@@ -39,3 +39,15 @@ it("tells apart errors that share a status", async () => {
   expect(new GatewardError("no", 403, weak).needsNewPassword).toBe(true);
   expect(new GatewardError("no", 400, weak).needsNewPassword).toBe(false);
 });
+
+it("quotes the start of a page that is not the Core's, and keeps it whole in the body", async () => {
+  const { HttpClient } = await import("../src/core/http.js");
+  const { GatewardError } = await load();
+  const page = `<html>\n  <h1>502 Bad Gateway</h1>${"<p>proxy</p>".repeat(500)}</html>`;
+  const fetch = async () => new Response(page, { status: 502 });
+  const err = await new HttpClient({ baseUrl: "https://core.test", fetch }).request("GET", "/x").catch((e) => e);
+  if (!(err instanceof GatewardError)) throw new Error("expected a GatewardError");
+  expect(err.message).toMatch(/^Gateward 502: <html> <h1>502 Bad Gateway<\/h1>.*…$/);
+  expect(err.message.length).toBeLessThan(220);
+  expect(err.body).toBe(page);
+});

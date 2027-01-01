@@ -13,8 +13,9 @@ export interface GatewardServerOptions {
   hooks?: RequestHooks;
   /** Automatic retry (idempotency-aware). `true` for defaults. */
   retry?: RetryOptions | boolean;
-  /** Give up on each attempt after this many milliseconds (no limit by
-   *  default). It throws a {@link GatewardError} with status 0. */
+  /** Give up on each attempt after this many milliseconds (65 000 by default,
+   *  just past what the Core gives itself; `0` for no limit). It throws a
+   *  {@link GatewardError} with status 0. */
   timeoutMs?: number;
   /** Custom fetch (defaults to global `fetch`). */
   fetch?: FetchLike;
@@ -44,7 +45,7 @@ export abstract class ServerClient {
       ...(opts.appId ? { appId: opts.appId } : {}),
       ...(opts.hooks ? { hooks: opts.hooks } : {}),
       ...(opts.retry !== undefined ? { retry: opts.retry } : {}),
-      ...(opts.timeoutMs !== undefined ? { timeoutMs: opts.timeoutMs } : {}),
+      timeoutMs: opts.timeoutMs ?? 65_000,
       ...(opts.fetch ? { fetch: opts.fetch } : {}),
     });
     this.auth = { apiKey: opts.apiKey };

@@ -64,8 +64,8 @@ export interface GatewardAuthOptions extends SessionOptions {
   hooks?: RequestHooks;
   /** Automatic retry (idempotency-aware). `true` for defaults. */
   retry?: RetryOptions | boolean;
-  /** Give up on each attempt after this many milliseconds (no limit by
-   *  default). It throws a {@link GatewardError} with status 0. */
+  /** Give up on each attempt after this many milliseconds (30 000 by default,
+   *  `0` for no limit). It throws a {@link GatewardError} with status 0. */
   timeoutMs?: number;
   /** Draws the challenge when the app asks for one, e.g. `turnstile("#captcha")`.
    *  Without it those calls throw `CaptchaRequiredError`. */
@@ -281,11 +281,14 @@ export class GatewardAuth extends AuthSession {
   }
 
   /** Subscribe or unsubscribe the signed-in user, whose email must be verified.
-   *  No confirmation email is sent. */
-  async setSubscription(list: string, subscribed: boolean): Promise<void> {
-    await this.authedRequest<unknown>("PUT", route`/v1/auth/me/subscriptions/${list}`, {
-      body: { subscribed },
-    });
+   *  No confirmation email is sent. Resolves to the new `status`. */
+  async setSubscription(list: string, subscribed: boolean): Promise<string> {
+    const { status } = await this.authedRequest<{ status: string }>(
+      "PUT",
+      route`/v1/auth/me/subscriptions/${list}`,
+      { body: { subscribed } },
+    );
+    return status;
   }
 
   /** A contact form's fields, so the app can draw it. The Core validates the

@@ -213,6 +213,24 @@ describe("createFetch", () => {
   });
 });
 
+describe("the copy of a Request", () => {
+  it.each([
+    ["signed out", false, { method: "POST", body: "{}" }, 0],
+    ["without a body", true, {}, 0],
+    ["with a body to send again", true, { method: "POST", body: "{}" }, 1],
+  ])("is made only when it can be needed: %s", async (_, signedIn, init, copies) => {
+    const { fetch } = stubFetch([tokenResponse("1")]);
+    const auth = new GatewardAuth({ baseUrl: BASE, appId: APP, fetch });
+    if (signedIn) await auth.login("a@b.co", "pw");
+    const req = new Request(`${API}/orders`, init);
+    const clone = vi.spyOn(req, "clone");
+
+    await auth.createFetch({ fetch: async () => new Response("ok") })(req);
+
+    expect(clone).toHaveBeenCalledTimes(copies);
+  });
+});
+
 describe("staggered 401s", () => {
   it("refreshes once when a second request fails after the token already rotated", async () => {
     const original = fakeAccessToken(future(), ["0"]);
