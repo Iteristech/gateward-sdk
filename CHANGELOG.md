@@ -9,6 +9,13 @@ que el SDK expone es `minor`; cambiar la firma de un método existente es
 
 ## [Unreleased]
 
+### Corregido
+
+- `docs/GUIDES/MIGRATION.md` mandaba el rol de la app a `metadata.role`, que el propio usuario puede escribir con `updateProfile()`. **Si seguiste
+  esa guía, mueve el rol a tu base de datos o usa `membership_role`** (DOCS-093).
+- La misma guía: cómo ligar usuarios en Convex sin remapear datos, `customJwt` en vez de `domain`, cómo migrar hashes que el import no acepta, y
+  que el import sí devuelve el `sub` (DOCS-093).
+
 ## [0.11.0] - 2026-12-31
 
 ### Cambiado
