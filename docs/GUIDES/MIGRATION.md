@@ -18,7 +18,7 @@ en [ARCHITECTURE/SESSION.md](../ARCHITECTURE/SESSION.md).
 Todavía no está en npm; se instala desde el tarball del release:
 
 ```bash
-pnpm add https://github.com/Iteristech/gateward-sdk/releases/download/v0.11.0/gateward-sdk-0.11.0.tgz
+pnpm add https://github.com/Iteristech/gateward-sdk/releases/download/v0.12.0/gateward-sdk-0.12.0.tgz
 ```
 
 ## Mapa de equivalencias
@@ -195,6 +195,8 @@ export default {
 - `customJwt` y no `domain`: la documentación de Convex dice que ahí acepta ES256, que
   es como firma Gateward. No quites `applicationID`: sin él, Convex aceptaría el token
   de cualquier otra app del mismo Core.
+- Convex exige `kid`, `alg` y `typ` en el header del token, y `sub`, `iss` y `exp` en el
+  payload. El de Gateward los trae todos.
 - `issuer` debe ser **igual** al `JWT_ISSUER` del Core que firma ([OIDC_VERIFICATION](../../../gateward-core/docs/GUIDES/OIDC_VERIFICATION.md)).
 - Stg y prod son Cores distintos con llaves e issuer distintos. Un deployment de
   Convex apunta a uno solo; el valor va en variables de entorno de Convex, no en el código.
@@ -209,11 +211,20 @@ directo del identificador de la sesión anterior (`tokenIdentifier`).
 
 El import devuelve en cada fila su `outcome` y el `user_id`, que es el `sub`. Liga la
 fila solo si el resultado es `imported`. Con `linked` o `skipped` esa cuenta ya existía
-y pudo crearla otra persona: pide que demuestre las dos sesiones. Un correo igual no
-basta si nadie lo verificó.
+y pudo crearla otra persona: pide que demuestre las dos sesiones.
 
-**Hashes que el import no acepta (scrypt, PIN propios).** Se migra al entrar: la app
-valida la contraseña como siempre y, en ese momento, su servidor calcula un hash que
+> **No ligues cuentas porque el correo coincide**, aunque `email_verified` sea `true`.
+> Ese dato dice que alguien que lee el buzón escribió el código, o que lo afirmó quien
+> importó o invitó. No dice que quien abrió esta sesión sea el dueño de tu fila. Liga con
+> el `user_id` del import o con las dos sesiones, y nunca sobrescribas un vínculo.
+
+**Hashes que el import no acepta (scrypt, PIN propios).** Lo más simple es que cada quien
+ponga una contraseña nueva. Importa a todos con `email_verified: false` y el hash de una
+contraseña al azar que descartas, guarda cada `user_id`, y pide a cada persona que entre
+por `forgotPassword()` y `resetPassword()`. Necesita correo configurado. Como la cuenta ya
+existe, nadie puede registrarse antes con el correo de otro.
+
+Si quieres que conserven la suya, se migra al entrar: la app valida la contraseña como siempre y, en ese momento, su servidor calcula un hash que
 Gateward sí acepta, importa a esa persona y guarda el `user_id`. Nadie cambia su
 contraseña y ningún hash guardado sale de la app. Mientras dura, el registro de la app
 puede estar cerrado, para que nadie se adelante con el correo de otro.

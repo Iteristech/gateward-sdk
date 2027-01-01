@@ -1881,8 +1881,9 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Step two. Unauthenticated on purpose: the token is the authorization, and
-         *     the link is opened wherever the new inbox is read — often another device.
+         * Step two. Unauthenticated on purpose: the link is opened wherever the new inbox is read, often
+         *     another device. SEC-021: the password goes with it, or someone who reads a code they did not ask
+         *     for would verify their address in the account of a stranger.
          * @description Every session in the pool is revoked, same as a password reset (§11.2):
          *     the login identifier just changed, and anyone still holding a session was
          *     authenticated against the old one.
@@ -3971,9 +3972,16 @@ export interface components {
             status_reason?: string | null;
         };
         VerifyEmailChangeRequest: {
+            /** @description Required whenever the account has a password, as when the change was asked for. */
+            password?: string | null;
             token: string;
         };
         VerifyEmailRequest: {
+            /**
+             * @description The password of the account. Needed the first time its address is proved; the code that adds
+             *     an app to an account (`app_join`) goes without it.
+             */
+            password?: string | null;
             token: string;
         };
         VerifyRequest: {
@@ -10219,8 +10227,17 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Invalid or expired token */
+            /** @description Invalid or expired token, or the password is missing */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not the password of the account: whoever reads the mailbox sets theirs with forgot-password. The token still works */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -10268,8 +10285,17 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Invalid/expired token or no pending change */
+            /** @description Invalid/expired token, no pending change, or the password is missing */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not the password of the account that asked for the change. The token still works */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
