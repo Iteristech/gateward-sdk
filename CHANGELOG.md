@@ -15,6 +15,7 @@ que el SDK expone es `minor`; cambiar la firma de un método existente es
   `loading` para siempre. Se cambia con `timeoutMs`; `0` lo quita (SDK-095).
 - `join`, `subscribe` y `submit` de los hooks mandan una sola petición aunque haya doble clic: la segunda llamada resuelve `false` (SDK-095).
 - `setSubscription()` resuelve con el estado nuevo de la lista, y `useSubscriptions().set` lo muestra sin volver a pedir las listas (SDK-095).
+- El CI prueba también Node 24 y React 18, el más viejo que acepta el paquete (CI-005).
 - Los hooks devuelven el mismo objeto mientras nada cambie: se pueden poner en las dependencias de un efecto (SDK-095).
 
 ### Corregido
