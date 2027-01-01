@@ -29,7 +29,7 @@ Cada tag `vX.Y.Z` crea un GitHub Release con el tarball ya compilado. Se instala
 URL, sin clonar ni compilar:
 
 ```bash
-pnpm add https://github.com/Iteristech/gateward-sdk/releases/download/v0.11.0/gateward-sdk-0.11.0.tgz
+pnpm add https://github.com/Iteristech/gateward-sdk/releases/download/v0.12.0/gateward-sdk-0.12.0.tgz
 ```
 
 Para desarrollar el SDK junto a una app, el repo clonado al lado, como hacen el dashboard y el demo:
@@ -674,7 +674,7 @@ email esté confirmado. **No asumas ninguno de los dos**: mira `isAuthenticated`
 (o `status` en React) después del registro.
 
 **Quien ya tiene cuenta en otra app del mismo pool** (Core 0.11.0) recibe la misma respuesta y un correo con un código. Tu
-página de verificación lo pasa a `verifyEmail(token)`, igual que el de una cuenta nueva, y eso agrega tu app a su cuenta. Entra con la
+página de verificación lo pasa a `verifyEmail(token)`, sin contraseña, y eso agrega tu app a su cuenta. Entra con la
 contraseña que ya tenía, no con la que acaba de escribir: ofrécele «olvidé mi contraseña» junto al login. Si nunca probó su
 correo, le llega un código para `resetPassword`.
 
@@ -709,7 +709,21 @@ poder distinguir los dos casos.
 ## Recuperación de cuenta
 
 `GatewardAuth` también expone: `forgotPassword(email)`, `resetPassword(token, newPassword)`,
-`verifyEmail(token)`, `resendVerificationEmail(email)`.
+`verifyEmail(token, password)`, `resendVerificationEmail(email)`.
+
+Los códigos miden 43 caracteres y distinguen mayúsculas: son para pegar o para ir en un enlace, no para teclear.
+
+`verifyEmail` lleva la contraseña de la cuenta (Core 0.18.0), así que tu página de verificación la pide si ya no la tiene. Un 401
+`wrong_password` dice que otra persona registró antes ese correo: ofrece `forgotPassword()`, que le deja poner la suya. El código no se gasta.
+
+```ts
+try {
+  await auth.verifyEmail(code, password);
+  await auth.login(email, password);
+} catch (err) {
+  if (err instanceof GatewardError && err.code === "wrong_password") await auth.forgotPassword(email);
+}
+```
 
 ## Reto contra bots (captcha)
 

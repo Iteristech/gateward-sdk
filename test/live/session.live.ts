@@ -94,7 +94,7 @@ it("holds the sign-in until the address is confirmed, and then lets it in", asyn
   const early = await auth.login(who, PASSWORD).catch((err: unknown) => err);
   expect(early).toMatchObject({ status: 403, body: { error: "email not verified" } });
 
-  await auth.verifyEmail(await mailbox.token("verification", who));
+  await auth.verifyEmail(await mailbox.token("verification", who), PASSWORD);
   await auth.login(who, PASSWORD);
   expect(await signedIn(auth)).toBe(true);
   expect(await auth.listSessions()).toHaveLength(1);
@@ -104,7 +104,7 @@ it("takes the account of one app to another of its pool", async () => {
   const who = email("both");
   const here = client(strict);
   await here.register(who, PASSWORD);
-  await here.verifyEmail(await mailbox.token("verification", who));
+  await here.verifyEmail(await mailbox.token("verification", who), PASSWORD);
 
   const there = client(nextDoor);
   const answer = await there.register(who, `${PASSWORD}-other`, { metadata: { name: "Ana" } });
