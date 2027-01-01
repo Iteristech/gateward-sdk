@@ -72,6 +72,28 @@ describe("auth recovery endpoints", () => {
     expect(calls[0]!.url).toBe(`${BASE}/v1/auth/reset-password`);
     expect(calls[0]!.body).toEqual({ token: "tok-1", new_password: "newpass123" });
   });
+
+  it("verifyEmail sends the password, and leaves it out for a code that joins an app", async () => {
+    const { fetch, calls } = stubFetch([{ status: 204 }, { status: 204 }]);
+    const auth = new GatewardAuth({ baseUrl: BASE, appId: APP, fetch });
+    await auth.verifyEmail("tok-1", "the-password");
+    await auth.verifyEmail("tok-2");
+    expect(calls[0]!.url).toBe(`${BASE}/v1/auth/verify-email`);
+    expect(calls.map((c) => c.body)).toEqual([
+      { token: "tok-1", password: "the-password" },
+      { token: "tok-2" },
+    ]);
+  });
+
+  it("a wrong password in verifyEmail is told apart from a bad code", async () => {
+    const body = { error: "wrong password", code: "wrong_password" };
+    const { fetch } = stubFetch([{ status: 401, json: body }]);
+    const auth = new GatewardAuth({ baseUrl: BASE, appId: APP, fetch });
+    await expect(auth.verifyEmail("tok-1", "mine")).rejects.toMatchObject({
+      status: 401,
+      code: "wrong_password",
+    });
+  });
 });
 
 describe("timezone header", () => {

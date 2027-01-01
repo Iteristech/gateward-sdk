@@ -18,7 +18,7 @@ en [ARCHITECTURE/SESSION.md](../ARCHITECTURE/SESSION.md).
 Todavía no está en npm; se instala desde el tarball del release:
 
 ```bash
-pnpm add https://github.com/Iteristech/gateward-sdk/releases/download/v0.11.0/gateward-sdk-0.11.0.tgz
+pnpm add https://github.com/Iteristech/gateward-sdk/releases/download/v0.12.0/gateward-sdk-0.12.0.tgz
 ```
 
 ## Mapa de equivalencias
@@ -37,13 +37,17 @@ pnpm add https://github.com/Iteristech/gateward-sdk/releases/download/v0.11.0/ga
 | gate de middleware Next | `@gateward/sdk/next` |
 
 **Dónde vive el perfil.** Gateward guarda identidad (email, estado, rol de
-membership). El nombre visible, avatar, preferencias y el **rol de tu app** van
-en `metadata`, que es `app_memberships.local_metadata`. Se lee con `getUser()`
-y se escribe con `updateProfile()`.
+membership). El nombre visible, el avatar y las preferencias van en `metadata`,
+que es `app_memberships.local_metadata`. Se lee con `getUser()` y se escribe con
+`updateProfile()`.
 
-> `metadata` la escribe el propio usuario. Úsala para mostrar, **nunca para
-> autorizar**. Para autorizar, mira `membership_role` o los `scopes` del token
-> verificado en tu backend.
+**Dónde vive el rol de tu app.** En tu base de datos, ligado al `sub`, o en
+`membership_role` si te bastan `member` y `app_admin`.
+
+> `metadata` la escribe el propio usuario: con `updateProfile({ role: "admin" })`
+> cualquiera se pondría el rol que quiera. Úsala para mostrar, **nunca para
+> autorizar**. Para autorizar, mira tu base, `membership_role` o los `scopes` del
+> token verificado en tu backend.
 
 ---
 
@@ -62,8 +66,8 @@ Es el más fácil: la forma ya es idéntica a la del SDK.
 - `AuthProvider` + `useAuth` propios → los de `@gateward/sdk/react`. El
   `status: 'loading' | 'authenticated' | 'unauthenticated'` ya existe.
 - `hydrateSession()` / `ready()` → lo hace el provider al montar.
-- Los roles propios de la app van a `metadata.role`. La función que decide a
-  qué pantalla cae cada rol se queda en tu código, leyendo de ahí.
+- Los roles propios de la app se quedan en tu base, en la fila ligada al `sub`. La
+  función que decide a qué pantalla cae cada rol sigue leyendo de ahí.
 
 Convex sigue siendo tu base de datos: se le saca **solo** la tabla de usuarios y
 el módulo de credenciales. Las funciones que hoy reciben un `sessionToken` pasan
@@ -80,7 +84,7 @@ sesión JWT de NextAuth y el rol inyectado en el callback `session`.
 - `useSession()` → `useAuth()`. `status` de NextAuth es
   `loading | authenticated | unauthenticated`: **los mismos tres valores**, así
   que los componentes casi no cambian.
-- `session.user.role` → `user.metadata.role` (el de tu app) o
+- `session.user.role` → el rol que guarda tu base, buscado por el `sub`, o
   `user.membership_role` (el de Gateward).
 - El `middleware.ts` pasa a `createGatewardMiddleware` — ver Patrón E.
 - Tu matriz RBAC **se queda como está**. Sigue siendo tuya; solo cambia de
@@ -123,7 +127,7 @@ Casi todo se borra porque el SDK ya lo trae:
 | tu cookie marcadora | `SESSION_MARKER_COOKIE` |
 
 Tu `whoami()` → `getUser()`. Un chequeo tipo `user_type !== 'admin'` pasa a
-`membership_role` o a `metadata`.
+`membership_role` o al rol que guarda tu base.
 
 ## Patrón E — Gating SSR en Next
 
@@ -169,8 +173,8 @@ Opciones: verificar a mano con `PyJWT` + `PyJWKClient` contra
 
 ## Backend Convex: confiar en los tokens de Gateward
 
-Quién hace qué: **la app** cambia su `convex/auth.config.ts`, remapea sus datos y
-exporta sus usuarios. **Gateward** solo importa usuarios y emite tokens; no toca la
+Quién hace qué: **la app** cambia su `convex/auth.config.ts`, liga sus usuarios y
+los exporta o los importa al entrar. **Gateward** solo importa usuarios y emite tokens; no toca la
 base de la app.
 
 ```ts
@@ -178,37 +182,61 @@ base de la app.
 export default {
   providers: [
     {
-      domain: process.env.GATEWARD_ISSUER, // JWT_ISSUER del Core, sin barra final
+      type: "customJwt",
+      issuer: process.env.GATEWARD_ISSUER, // JWT_ISSUER del Core, sin barra final
+      jwks: `${process.env.GATEWARD_ISSUER}/.well-known/jwks.json`,
+      algorithm: "ES256",
       applicationID: process.env.GATEWARD_APP_ID, // el app_id de Gateward (claim aud)
     },
   ],
 };
 ```
 
-- `domain` debe ser **igual** al `JWT_ISSUER` del Core que firma. Convex lee de ahí
-  el discovery y el JWKS ([OIDC_VERIFICATION](../../../gateward-core/docs/GUIDES/OIDC_VERIFICATION.md)).
+- `customJwt` y no `domain`: la documentación de Convex dice que ahí acepta ES256, que
+  es como firma Gateward. No quites `applicationID`: sin él, Convex aceptaría el token
+  de cualquier otra app del mismo Core.
+- Convex exige `kid`, `alg` y `typ` en el header del token, y `sub`, `iss` y `exp` en el
+  payload. El de Gateward los trae todos.
+- `issuer` debe ser **igual** al `JWT_ISSUER` del Core que firma ([OIDC_VERIFICATION](../../../gateward-core/docs/GUIDES/OIDC_VERIFICATION.md)).
 - Stg y prod son Cores distintos con llaves e issuer distintos. Un deployment de
   Convex apunta a uno solo; el valor va en variables de entorno de Convex, no en el código.
 - `ctx.auth.getUserIdentity()` devuelve el `sub`, que es el UUID del usuario en
-  Gateward, **no** el id que la app usaba antes.
+  Gateward, **no** el id que la app usaba antes. El token no trae el correo: está en
+  `GET /v1/auth/me`.
 
-**Datos existentes.** Todo registro que cuelgue del identificador anterior (campo
-`userId`, `tokenIdentifier`, tabla de usuarios propia) hay que remapearlo al `sub`
-nuevo. Gateward no lo hace. Al importar, manda el id anterior en `metadata`
-(`{"legacy_id": ...}`, queda en `local_metadata`) para poder cruzar viejo y nuevo.
-La respuesta del import no devuelve el `sub`; se lee después de la lista de
-usuarios de la app (cómo exportarla en lote: no verificado). El orden recomendado
-es: importar, leer los `sub`, migrar los datos de la app y recién entonces cambiar
-`auth.config.ts`.
+**Datos existentes.** Si la app tiene su propia tabla de usuarios, no remapees nada:
+agrégale un campo con el `sub` y un índice, y que una sola función resuelva quién
+llama. Los ids internos no cambian. Solo hay que remapear si los datos cuelgan
+directo del identificador de la sesión anterior (`tokenIdentifier`).
 
-**Apps con un solo deployment que sirve de prod** (plan gratuito de Convex): no hay
-un "dev" aparte donde ensayar. Usa el Core de prod con una app `<nombre>-test`
-(`environment: "test"`, pool propio, `invite_only` con lista de correos) y migra la
-app real solo cuando el flujo completo funcione contra la de test.
+El import devuelve en cada fila su `outcome` y el `user_id`, que es el `sub`. Liga la
+fila solo si el resultado es `imported`. Con `linked` o `skipped` esa cuenta ya existía
+y pudo crearla otra persona: pide que demuestre las dos sesiones.
 
-> **No verificado:** que Convex acepte el token de Gateward con `domain` y
-> `applicationID` de punta a punta. Tampoco se ha probado con dos proveedores
-> configurados a la vez. Valida con una app antes de dar esta guía por buena.
+> **No ligues cuentas porque el correo coincide**, aunque `email_verified` sea `true`.
+> Ese dato dice que alguien que lee el buzón escribió el código, o que lo afirmó quien
+> importó o invitó. No dice que quien abrió esta sesión sea el dueño de tu fila. Liga con
+> el `user_id` del import o con las dos sesiones, y nunca sobrescribas un vínculo.
+
+**Hashes que el import no acepta (scrypt, PIN propios).** Lo más simple es que cada quien
+ponga una contraseña nueva. Importa a todos con `email_verified: false` y el hash de una
+contraseña al azar que descartas, guarda cada `user_id`, y pide a cada persona que entre
+por `forgotPassword()` y `resetPassword()`. Necesita correo configurado. Como la cuenta ya
+existe, nadie puede registrarse antes con el correo de otro.
+
+Si quieres que conserven la suya, se migra al entrar: la app valida la contraseña como siempre y, en ese momento, su servidor calcula un hash que
+Gateward sí acepta, importa a esa persona y guarda el `user_id`. Nadie cambia su
+contraseña y ningún hash guardado sale de la app. Mientras dura, el registro de la app
+puede estar cerrado, para que nadie se adelante con el correo de otro.
+
+**Apps con un solo deployment que sirve de prod** (plan gratuito de Convex): ensaya en
+un deployment local o en otro proyecto, con una app de prueba de Gateward. No agregues
+esa app al `auth.config.ts` de producción: quien se registre en ella tendría una
+identidad válida ahí.
+
+> **No verificado:** que Convex acepte el token de Gateward de punta a punta. Tampoco
+> se ha probado con dos proveedores configurados a la vez. Valida con una app antes de
+> dar esta guía por buena.
 
 ## Checklist
 
@@ -221,8 +249,8 @@ app real solo cuando el flujo completo funcione contra la de test.
 - [ ] Llamadas a tu API firmadas con `createFetch({ origins: [...] })`
 - [ ] `sessionError` muestra un reintento, y `?next=` pasa por `safeNext()`
 - [ ] Backend verificando el JWT con `verifyToken`
-- [ ] Rol de tu app leído de `metadata`, autorizado en el backend
-- [ ] Usuarios existentes migrados (ver abajo) y datos remapeados al `sub` nuevo
+- [ ] Rol de tu app leído de tu base o de `membership_role`, nunca de `metadata`
+- [ ] Usuarios existentes migrados (ver abajo) y ligados a su `sub`
 
 ## Migrar usuarios existentes
 

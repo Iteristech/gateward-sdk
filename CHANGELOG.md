@@ -9,6 +9,23 @@ que el SDK expone es `minor`; cambiar la firma de un método existente es
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-31
+
+### Cambiado
+
+- `verifyEmail(token, password)`: el Core 0.18.0 pide la contraseña de la cuenta la primera vez que se prueba un correo, y sin ella responde
+  400. Con un Core anterior se ignora. **Tu página de verificación tiene que mandarla**; el código que agrega tu app a una cuenta que ya
+  existe va sin ella. Así el código solo no abre una cuenta que registró otra persona (SDK-094).
+- `verifyEmailChange(token, password)`: lo mismo para confirmar un cambio de correo (SDK-094).
+- Contrato al día con el Core 0.18.0.
+
+### Corregido
+
+- `docs/GUIDES/MIGRATION.md` mandaba el rol de la app a `metadata.role`, que el propio usuario puede escribir con `updateProfile()`. **Si seguiste
+  esa guía, mueve el rol a tu base de datos o usa `membership_role`** (DOCS-093).
+- La misma guía: cómo ligar usuarios en Convex sin remapear datos, `customJwt` en vez de `domain`, cómo migrar hashes que el import no acepta, y
+  que el import sí devuelve el `sub` (DOCS-093).
+
 ## [0.11.0] - 2026-12-31
 
 ### Cambiado
