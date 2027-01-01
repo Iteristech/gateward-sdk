@@ -63,7 +63,7 @@ Distribución: cada tag tiene GitHub Release con el tarball instalable por URL. 
 
 ### E2E-001: Validar contra un Core desplegado `added: 2026-08-03`
 - Onboarding: no (necesita acceso al Core de stg). Hecho cuando: el ciclo completo pasa contra el Core de stg con las dos apps.
-- [x] Prod ya existe (`https://gateward-api.iteris.tech`) y stg también (Core en `https://stg-gateward-core.fondor.space`; `stg-gateward.fondor.space` es el dashboard). Verificado 2026-12-01: ambos Cores responden `/health` y su `/.well-known/openid-configuration` trae como `issuer` la propia URL pública, así que el riesgo de `JWT_ISSUER` mal puesto no se ve en ellos.
+- [x] Prod ya existe (`https://gateward-api.iteris.tech`) y stg también. Verificado 2026-12-01: ambos Cores responden `/health` y su `/.well-known/openid-configuration` trae como `issuer` la propia URL pública, así que el riesgo de `JWT_ISSUER` mal puesto no se ve en ellos.
 - [x] Prueba manual parcial contra prod el 2026-11-05 (config `production`, guarda de environment, key inválida 401): ver `TASK_COMPLETED/2611.md`, DIST-002. No es un ciclo completo.
 - [x] Ciclo completo contra un Core local 0.5.0, con dos apps, una con `require_email_verification` y otra sin: `pnpm test:live` (2026-12-25, 6 de 6).
 - [ ] El mismo ciclo contra stg, a mano: necesita una cuenta ahí y que los correos salgan (`SMTP_*` en el Core).

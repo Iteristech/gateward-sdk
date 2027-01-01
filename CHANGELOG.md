@@ -9,6 +9,11 @@ que el SDK expone es `minor`; cambiar la firma de un método existente es
 
 ## [Unreleased]
 
+### Cambiado
+
+- Pide Node 22 o posterior: Node 20 dejó de recibir parches el 2026-04-30. En el navegador no cambia nada (SDK-131).
+- El CI prueba Node 22, 24 y 26 (SDK-131).
+
 ## [0.13.0] - 2026-12-31
 
 ### Cambiado
