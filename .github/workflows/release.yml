@@ -82,6 +82,9 @@ jobs:
               -d "{\"tag_name\":\"$GITHUB_REF_NAME\",\"name\":\"$GITHUB_REF_NAME\",\"generate_release_notes\":true}" | json id)"
           fi
           FILE="$(ls gateward-sdk-*.tgz)"
+          HAVE="$(curl -fsS -H "$AUTH" "$API/releases/$ID/assets?per_page=100" \
+            | FILE="$FILE" node -e "let d='';process.stdin.on('data',c=>d+=c).on('end',()=>console.log(JSON.parse(d).some(a=>a.name===process.env.FILE&&a.state==='uploaded')))")"
+          if [ "$HAVE" = true ]; then echo "$FILE is already in the release"; exit 0; fi
           curl -fsS -X POST -H "$AUTH" -H "Content-Type: application/gzip" --data-binary "@$FILE" \
             "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$ID/assets?name=$FILE" >/dev/null
         env:
