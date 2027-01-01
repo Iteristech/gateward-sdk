@@ -1,8 +1,7 @@
 name: release
 
-# Al pushear un tag `vX.Y.Z`: crea el GitHub Release con el tarball instalable
-# y, si hay NPM_TOKEN, publica en npm. La versión del tag debe coincidir con la
-# de package.json — el job falla si no, antes de publicar nada.
+# Al pushear un tag `vX.Y.Z` de `main`: GitHub Release con el tarball instalable y, si hay
+# NPM_TOKEN, npm. Solo `build` corre código del repo y sus dependencias, y no puede escribir nada.
 on:
   push:
     tags: ["v*.*.*"]
@@ -12,22 +11,28 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
 
+permissions: {}
+
 jobs:
-  publish:
-    # sbk-small: sin Docker. El provenance OIDC no depende del runner.
+  build:
+    # sbk-small: sin Docker.
     runs-on: [self-hosted, sbk-small]
     timeout-minutes: 15
-    env:
-      # Un `if` no ve los secrets; este flag sí.
-      HAS_NPM: ${{ secrets.NPM_TOKEN != '' }}
     permissions:
-      contents: write
-      # Requerido para el provenance de npm (attestation firmada por OIDC).
-      id-token: write
+      contents: read
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+          # Con las ramas, para saber si el tag está en `main`.
+          fetch-depth: 0
+
+      - name: El tag es de main y coincide con package.json
+        run: |
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "$GITHUB_REF_NAME no está en main" >&2; exit 1; }
+          PKG="$(sed -n 's/^  "version": "\(.*\)",$/\1/p' package.json)"
+          [ "$GITHUB_REF_NAME" = "v$PKG" ] || { echo "tag $GITHUB_REF_NAME != package.json $PKG" >&2; exit 1; }
+
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
         with:
           version: 10
@@ -37,28 +42,37 @@ jobs:
         with:
           node-version: 22
           package-manager-cache: false
-          registry-url: https://registry.npmjs.org
 
       - run: pnpm install --frozen-lockfile
-
-      - name: Tag y package.json deben coincidir
-        run: |
-          TAG="${GITHUB_REF_NAME#v}"
-          PKG="$(node -p 'require("./package.json").version')"
-          if [ "$TAG" != "$PKG" ]; then
-            echo "tag v$TAG != package.json $PKG" >&2
-            exit 1
-          fi
-
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm test
       - run: pnpm build
+      - run: pnpm pack
+      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: tarball
+          path: gateward-sdk-*.tgz
+          if-no-files-found: error
+          retention-days: 7
 
+  github:
+    needs: build
+    runs-on: [self-hosted, sbk-small]
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
+        with:
+          name: tarball
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 22
+          package-manager-cache: false
       # El runner no trae `gh`: API de GitHub con curl y Node. Idempotente si el release ya existe.
-      - name: Tarball y GitHub Release
+      - name: GitHub Release
         run: |
-          pnpm pack
           API="https://api.github.com/repos/$GITHUB_REPOSITORY"
           AUTH="Authorization: Bearer $GH_TOKEN"
           json() { node -e "let d='';process.stdin.on('data',c=>d+=c).on('end',()=>console.log(JSON.parse(d)[process.argv[1]]??''))" "$1"; }
@@ -73,9 +87,28 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
 
-      # Sin NPM_TOKEN (org de npm pendiente, DIST-001) solo sale el tarball.
-      - name: Publicar en npm
+  npm:
+    needs: build
+    # npm solo acepta la firma de procedencia hecha en un runner de GitHub.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      id-token: write
+    env:
+      # Un `if` no ve los secrets; este flag sí. Sin NPM_TOKEN (DIST-001) no se publica.
+      HAS_NPM: ${{ secrets.NPM_TOKEN != '' }}
+    steps:
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
         if: env.HAS_NPM == 'true'
-        run: pnpm publish --no-git-checks --provenance --access public
+        with:
+          name: tarball
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        if: env.HAS_NPM == 'true'
+        with:
+          node-version: 22
+          package-manager-cache: false
+          registry-url: https://registry.npmjs.org
+      - if: env.HAS_NPM == 'true'
+        run: npm publish ./gateward-sdk-*.tgz --provenance --access public
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

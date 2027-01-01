@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 # A newer push to the same PR cancels the run it made obsolete; main keeps
-# every run. Strongback holds a couple of runner slots per repo, so the two
+# every run. Strongback holds a couple of runner slots per repo, so the
 # matrix legs may run one after the other.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -24,9 +24,9 @@ jobs:
     timeout-minutes: 15
     strategy:
       fail-fast: false
-      # Both ends of the `engines` range the package claims to support.
+      # From the oldest `engines` accepts to the current LTS.
       matrix:
-        node: [20, 22]
+        node: [20, 22, 24]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -46,3 +46,7 @@ jobs:
       - run: pnpm lint
       - run: pnpm test
       - run: pnpm build
+      # The oldest React of `peerDependencies`; the lockfile carries the newest.
+      - name: The same tests on React 18
+        if: matrix.node == 24
+        run: pnpm add -D react@18 react-dom@18 @types/react@18 @types/react-dom@18 && pnpm typecheck && pnpm test
