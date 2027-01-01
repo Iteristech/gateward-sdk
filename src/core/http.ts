@@ -62,7 +62,7 @@ export interface HttpClientOptions {
   /** Automatic retry. `false`/omitted = no retries; `true` = defaults. */
   retry?: RetryOptions | boolean;
   /** Give up on an attempt after this long, body included. It counts as a
-   *  network failure (status 0). No limit by default. */
+   *  network failure (status 0). 30 s by default; `0` for no limit. */
   timeoutMs?: number;
   /** Asked once when the app wants a challenge; the request then goes again. */
   onCaptcha?: OnCaptcha;
@@ -82,6 +82,8 @@ export interface RequestOptions {
   /** Extra headers, merged last. */
   headers?: Record<string, string>;
   signal?: AbortSignal;
+  /** A shorter limit than the client's, for this request. */
+  timeoutMs?: number;
 }
 
 /** Thin, reusable fetch wrapper shared by every Gateward client: builds
@@ -94,7 +96,7 @@ export class HttpClient {
   private readonly timezone: string | undefined;
   private readonly hooks: RequestHooks | undefined;
   private readonly retry: ResolvedRetry;
-  private readonly timeoutMs: number | undefined;
+  private readonly timeoutMs: number;
   private readonly onCaptcha: OnCaptcha | undefined;
   private readonly fetchImpl: FetchLike;
 
@@ -105,7 +107,7 @@ export class HttpClient {
     this.timezone = opts.timezone;
     this.hooks = opts.hooks;
     this.retry = resolveRetry(opts.retry);
-    this.timeoutMs = opts.timeoutMs;
+    this.timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS;
     this.onCaptcha = opts.onCaptcha;
     this.fetchImpl = opts.fetch ?? globalThis.fetch;
     if (!this.fetchImpl) {
@@ -167,6 +169,7 @@ export class HttpClient {
       headers,
       ...(opts.body !== undefined ? { body: JSON.stringify(opts.body) } : {}),
     };
+    const limit = Math.min(this.timeoutMs || Infinity, opts.timeoutMs || Infinity);
     const idempotent = IDEMPOTENT_METHODS.has(method.toUpperCase());
     // Called detached: browsers reject `fetch` invoked as a method.
     const { fetchImpl } = this;
@@ -181,7 +184,7 @@ export class HttpClient {
       let answer: Awaited<ReturnType<typeof attemptOnce>> | undefined;
       let cause: unknown;
       try {
-        answer = await withDeadline("waiting for an answer", attemptOnce, this.timeoutMs, opts.signal);
+        answer = await withDeadline("waiting for an answer", attemptOnce, limit, opts.signal);
       } catch (e) {
         // The caller gave up: not a failure to retry or report.
         if (opts.signal?.aborted) throw abortError();
@@ -273,6 +276,7 @@ export class HttpClient {
   }
 }
 
+const DEFAULT_TIMEOUT_MS = 30_000;
 const IDEMPOTENT_METHODS = new Set(["GET", "HEAD", "OPTIONS", "DELETE", "PUT"]);
 /** URL parsing resolves these even percent-encoded, changing the endpoint. */
 const DOT_SEGMENT = /^[^?#]*\/(\.|%2e){1,2}(?=[/?#]|$)/i;
@@ -298,15 +302,15 @@ function parseRetryAfter(value: string | null): number | undefined {
 function sleep(ms: number, signal?: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
     if (signal?.aborted) return reject(abortError());
-    const t = setTimeout(resolve, ms);
-    signal?.addEventListener(
-      "abort",
-      () => {
-        clearTimeout(t);
-        reject(abortError());
-      },
-      { once: true },
-    );
+    const stop = () => {
+      clearTimeout(t);
+      reject(abortError());
+    };
+    const t = setTimeout(() => {
+      signal?.removeEventListener("abort", stop);
+      resolve();
+    }, ms);
+    signal?.addEventListener("abort", stop, { once: true });
   });
 }
 
@@ -353,6 +357,12 @@ function errorMessage(status: number, body: unknown): string {
   if (body && typeof body === "object" && "error" in body) {
     return `Gateward ${status}: ${String((body as { error: unknown }).error)}`;
   }
-  if (typeof body === "string" && body) return `Gateward ${status}: ${body}`;
+  // Not the Core but something in between, with a page of its own. All of it is in `body`.
+  if (typeof body === "string" && body) return `Gateward ${status}: ${excerpt(body)}`;
   return `Gateward request failed with status ${status}`;
+}
+
+function excerpt(text: string): string {
+  const line = text.replace(/\s+/g, " ").trim();
+  return line.length > 200 ? `${line.slice(0, 200)}…` : line;
 }

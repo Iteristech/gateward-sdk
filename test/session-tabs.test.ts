@@ -232,3 +232,46 @@ describe("logout", () => {
     expect(stored()!.refreshToken).toBe("r2");
   });
 });
+
+describe("a renewed pair the browser could not store", () => {
+  it("keeps the session alive, and is stored once there is room", async () => {
+    const { core, a, area, events, stored } = await setup({ idle: true });
+    const spent = stored()!.refreshToken;
+    const full = vi.spyOn(area, "setItem").mockImplementation(() => {
+      throw new DOMException("full", "QuotaExceededError");
+    });
+
+    const first = await a.getAccessToken();
+    expect(await a.getAccessToken()).toBe(first);
+    const second = (await a.refresh()).accessToken;
+    expect(second).not.toBe(first);
+    expect(stored()!.refreshToken).toBe(spent);
+    expect([...core.sessions.values()][0]!.status).toBe("active");
+
+    full.mockRestore();
+    const { refreshToken } = await a.refresh();
+    expect(stored()!.refreshToken).toBe(refreshToken);
+    expect(events).not.toContain("session_expired");
+  });
+
+  it("gives way to what another tab stored", async () => {
+    const { a, b, area } = await setup({ idle: true });
+    const full = vi.spyOn(area, "setItem").mockImplementation(() => {
+      throw new DOMException("full", "QuotaExceededError");
+    });
+    await a.getAccessToken();
+    full.mockRestore();
+
+    const theirs = await b.login("bob", "pw");
+
+    expect(await a.getAccessToken()).toBe(theirs.accessToken);
+  });
+
+  it("does not hide that a sign-in was not stored", async () => {
+    const { a, area } = await setup();
+    vi.spyOn(area, "setItem").mockImplementation(() => {
+      throw new DOMException("full", "QuotaExceededError");
+    });
+    await expect(a.login("ana", "pw")).rejects.toMatchObject({ name: "QuotaExceededError" });
+  });
+});

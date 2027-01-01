@@ -176,6 +176,23 @@ describe("HttpClient time limit", () => {
     const server = new GatewardServer({ ...opts, apiKey: "gw_test_key" });
     await expect(server.listEvents()).rejects.toMatchObject({ status: 0 });
   });
+
+  it("is there without asking for it, and can be turned off", async () => {
+    vi.useFakeTimers();
+    const opts = { baseUrl: BASE, appId: "app-123", fetch: hang() };
+    const ended = { app: false, server: false, never: false };
+    new GatewardAuth(opts).getAppConfig().catch(() => (ended.app = true));
+    new GatewardServer({ ...opts, apiKey: "gw_test_key" }).listEvents().catch(() => (ended.server = true));
+    new GatewardAuth({ ...opts, timeoutMs: 0 }).getAppConfig().catch(() => (ended.never = true));
+
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(ended).toEqual({ app: true, server: false, never: false });
+    await vi.advanceTimersByTimeAsync(35_000);
+    expect(ended).toEqual({ app: true, server: true, never: false });
+    await vi.advanceTimersByTimeAsync(3_600_000);
+    expect(ended.never).toBe(false);
+    vi.useRealTimers();
+  });
 });
 
 describe("HttpClient when the caller gives up", () => {
@@ -201,5 +218,17 @@ describe("HttpClient when the caller gives up", () => {
     await expect(http.request(method, "/x", { signal: abort.signal })).rejects.toMatchObject({ name: "AbortError" });
     expect(hooks.onRetry).not.toHaveBeenCalled();
     expect(hooks.onError).not.toHaveBeenCalled();
+  });
+
+  it("leaves nothing listening on a signal that outlives the request", async () => {
+    const { signal } = new AbortController();
+    const on = vi.spyOn(signal, "addEventListener");
+    const off = vi.spyOn(signal, "removeEventListener");
+    const { fetch } = stubFetch([{ status: 503 }, { status: 503 }, { json: { ok: 1 } }]);
+
+    await new HttpClient({ baseUrl: BASE, retry: RETRY, fetch }).request("GET", "/v1/events", { signal });
+
+    expect(on.mock.calls.length).toBeGreaterThan(3);
+    expect(off.mock.calls.length).toBe(on.mock.calls.length);
   });
 });

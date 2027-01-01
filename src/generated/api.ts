@@ -12,12 +12,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * ARCH-001: JWKS endpoint publishing the public keys of all active
-         *     signing key pairs. Unauthenticated — this is public key material
-         *     that any token verifier needs to validate signatures.
-         * @description ARCH-002: Cache-Control header tells clients/CDNs to cache the JWKS
-         *     for 1 hour (keys rotate on a much slower cadence — days/weeks, not
-         *     minutes). `public` allows shared caches; `max-age=3600` bounds it.
+         * The public keys of every active signing pair, for whoever verifies a token. Cacheable for an
+         *     hour: keys rotate over days.
          */
         get: operations["jwks"];
         put?: never;
@@ -1325,14 +1321,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * EMAIL-CHANGE-001: step one. The new address is parked in `pending_email`
-         *     and a token goes to it — nothing about the account changes until whoever
-         *     reads that inbox proves it.
-         * @description The response is the same whether or not the address was available (§13.1):
-         *     an authenticated user must not be able to probe an identity_pool for which
-         *     emails exist. That does mean a typo'd address that happens to belong to
-         *     someone else looks identical to success — the confirmation mail that never
-         *     arrives is the signal.
+         * Step one: a code goes to the new address, and nothing changes until its reader confirms it.
+         *     The answer is the same when the address is taken, so nobody can probe which accounts exist.
          */
         post: operations["change_email"];
         delete?: never;
@@ -1351,12 +1341,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * SELF-001: change your own password while logged in. Unlike
-         *     forgot/reset-password (§11), authorization here is the access token
-         *     plus proof of the current password — no email round-trip.
-         * @description Every *other* session in the identity_pool is revoked; the caller's
-         *     own stays alive, since logging someone out of the screen they just
-         *     used to change their password is hostile, not safer.
+         * Change your own password, with the current one as proof. Every other session in the pool ends; the one
+         *     that asked stays.
          */
         post: operations["change_password"];
         delete?: never;
@@ -1375,17 +1361,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * SELF-DELETE-001: GDPR's right to erasure, and an App Store requirement for
-         *     any app that ships to mobile. Until now only a platform admin could touch
-         *     `account_status`, so a user had no way out on their own.
-         * @description Scope is the calling app: leaving one does not delete you from
-         *     another. The identity itself is only anonymized once no membership is left
-         *     anywhere in its identity_pool.
-         *
-         *     Soft delete, not `DELETE FROM users`: `events` references the user, and
-         *     erasing the audit trail of an account is its own problem. The email is
-         *     anonymized instead, which satisfies erasure and frees the address for
-         *     re-registration.
+         * Leave the calling app. The identity is anonymized once no membership is left in its pool, which also
+         *     frees the address. The row stays, because the audit trail points to it.
          */
         post: operations["delete_account"];
         delete?: never;
@@ -1792,14 +1769,9 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Plan V6 §13.1: the same response whether the email was new or already
-         *     existed in this identity_pool, and login happens as a separate call.
-         *     JOIN-001: for an account of another app of the pool, the code in the email adds this one.
-         * @description APP-POLICY-001 gives an app an opt-out: with
-         *     `require_email_verification = false` the user is created active and
-         *     registration returns tokens directly. That trades away §13.1's
-         *     anti-enumeration property — a duplicate email gets no tokens, which is
-         *     observable — so it's an explicit per-app decision, off by default.
+         * The same answer whether the email is new or not; for an account of another app of the pool, the code in
+         *     the email adds this one. With `require_email_verification = false` a new account gets its tokens here,
+         *     which does tell it apart from a duplicate: that is why it is off by default.
          */
         post: operations["register"];
         delete?: never;
@@ -1881,12 +1853,9 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Step two. Unauthenticated on purpose: the link is opened wherever the new inbox is read, often
-         *     another device. SEC-021: the password goes with it, or someone who reads a code they did not ask
-         *     for would verify their address in the account of a stranger.
-         * @description Every session in the pool is revoked, same as a password reset (§11.2):
-         *     the login identifier just changed, and anyone still holding a session was
-         *     authenticated against the old one.
+         * Step two, without a session: the link opens wherever the new inbox is read. It takes the password, or
+         *     whoever got a code they did not ask for would verify their address in a stranger's account (SEC-021).
+         *     Every session in the pool ends, as after a password reset.
          */
         post: operations["verify_email_change"];
         delete?: never;
@@ -1980,12 +1949,8 @@ export interface paths {
         get: operations["list_events"];
         put?: never;
         /**
-         * Plan V6 §18.1 `sendEvent`. Service accounts with `events:write` emit
-         *     custom app events. The ecosystem/pool/app are taken from the caller's
-         *     credential — never the body — so an app can only write into its own
-         *     scope (cross-app safe). `event_type` must be namespaced (contain a
-         *     `.`), which keeps app events from colliding with the Core's internal
-         *     snake_case audit events (§11.2/§15) — none of which contain a `.`.
+         * Events of an app's own backend, with `events:write`. Project, pool and app come from the credential,
+         *     never from the body. `event_type` must contain a `.`: the Core's own never do, so they cannot collide.
          */
         post: operations["send_event"];
         delete?: never;
@@ -2578,12 +2543,10 @@ export interface components {
             keys?: string[] | null;
             /** @description New `account_status` on admin status changes. */
             new_status?: string | null;
-            /** @description Why the account was blocked, banned or let back in (`admin_user_*`). */
+            /** @description Why something was refused (`captcha_*`, `login_*`). The reason of a block is in the history of the account. */
             reason?: string | null;
             /** @description Granted scopes on `api_key_issued`. */
             scopes?: string[] | null;
-            /** @description Target user's email on admin status changes. */
-            target_email?: string | null;
         };
         CreateAlertWebhookRequest: {
             description?: string | null;
@@ -2799,8 +2762,8 @@ export interface components {
         };
         ErrorResponse: {
             /**
-             * @description Set where a client has to tell this error from others of the same status: `wrong_password`
-             *     is a 401 that does not end the session.
+             * @description Set where a client has to tell this error from others of the same status: `wrong_password` (a 401
+             *     that does not end the session), `wrong_code` and `invalid_token`.
              */
             code?: string | null;
             /** @description What went wrong. Safe to show to whoever integrates, not written for end users. */
@@ -6548,6 +6511,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            /** @description The app already has 100 forms */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     delete_form: {
@@ -7070,7 +7042,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description The app already has a list with that slug */
+            /** @description The app already has a list with that slug, or 100 lists */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -7935,7 +7907,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Not platform admin, and no lists:manage on this app */
+            /** @description Not platform admin, and no lists:manage on this app; `bounce` and `complaint` are only for a platform admin */
             403: {
                 headers: {
                     [name: string]: unknown;

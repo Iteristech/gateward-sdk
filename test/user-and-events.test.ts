@@ -249,6 +249,32 @@ describe("self-service", () => {
     expect(calls.length).toBe(3);
   });
 
+  it("updateProfile keeps nothing once somebody else signed in", async () => {
+    const { fetch: stub } = stubFetch([
+      tokenResponse(future()),
+      meResponse(),
+      tokenResponse(future()),
+      meResponse("bob@app.com"),
+    ]);
+    let answer = () => {};
+    const late = new Promise<void>((done) => (answer = done));
+    const fetch = (async (input: string, init?: RequestInit) => {
+      const res = await stub(input, init);
+      if (init?.method === "PATCH") await late;
+      return res;
+    }) as typeof globalThis.fetch;
+    const auth = new GatewardAuth({ baseUrl: BASE, appId: APP, fetch });
+    await auth.login("ana@app.com", "pw");
+    const update = auth.updateProfile({ display_name: "Ana Q" });
+    await new Promise((r) => setTimeout(r, 5));
+
+    await auth.login("bob@app.com", "pw");
+    answer();
+    await update;
+
+    expect((await auth.getUser()).email).toBe("bob@app.com");
+  });
+
   it("changePassword sends both passwords", async () => {
     const { fetch, calls } = stubFetch([tokenResponse(future()), { status: 204 }]);
     const auth = new GatewardAuth({ baseUrl: BASE, appId: APP, fetch });
