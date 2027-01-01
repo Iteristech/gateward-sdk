@@ -4,7 +4,7 @@ Setup, gate, contrato y flujo de trabajo. Uso del paquete en el [README](../READ
 
 ## Setup
 
-Node 20, 22 o 24, los que prueba CI, y pnpm 10.
+Node 22, 24 o 26, los que prueba CI, y pnpm 10.
 
 ```bash
 pnpm install --frozen-lockfile
@@ -21,8 +21,10 @@ pnpm test
 pnpm build
 ```
 
-CI lo corre en Node 20, 22 y 24, y repite las pruebas con React 18, el más viejo que acepta el paquete. Un PR no se mergea en rojo. `pnpm dev` y `pnpm test:watch`
+CI lo corre en Node 22, 24 y 26, y repite las pruebas con React 18, el más viejo que acepta el paquete. Un PR no se mergea en rojo. `pnpm dev` y `pnpm test:watch`
 son para iterar, no cuentan como gate.
+
+Con [RepoKit](https://github.com/dPeluChe/repokit) instalado, lint y tipos corren solos al hacer push y `repokit gate` corre los cuatro (`.repokit.yml`).
 
 ## Contra un Core real
 
@@ -72,7 +74,7 @@ Están en [CONVENTIONS.md](./CONVENTIONS.md).
 
 - Los PRs de forks corren en `ubuntu-latest`, nunca en el pool self-hosted. El workflow lo decide con `github.event.pull_request.head.repo.fork`; no se quita.
 - El CI de cualquier colaborador externo espera aprobación, no solo el de quien llega por primera vez.
-- GitHub no deja fusionar a `main`, `stg` ni `prod` sin `build (20)` y `build (22)` en verde. Si cambia el nombre de un job, hay que cambiarlo
+- GitHub no deja fusionar a `main`, `stg` ni `prod` sin `build (22)` y `build (24)` en verde. Si cambia el nombre de un job, hay que cambiarlo
   también en la regla «CI en verde para fusionar». `audit` no está en ella porque solo corre al cambiar dependencias: se revisa a mano.
 - Nunca `pull_request_target` con checkout del código del PR: daría secrets y permisos de escritura a código no confiable.
 - Los workflows llevan `timeout-minutes` y `concurrency`, y no usan caches en runners efímeros. Leen el repo y nada más; solo el job `github` de `release.yml` puede escribir, y ese no corre código del repo. El checkout no deja guardado el token.

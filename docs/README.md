@@ -34,7 +34,7 @@ paquete exporta. Por eso `openapi.json` trae más paths de los que el SDK envuel
 | [GUIDES/MIGRATION.md](./GUIDES/MIGRATION.md) | Migrar una app desde otros patrones de auth |
 | [GUIDES/RELEASING.md](./GUIDES/RELEASING.md) | SemVer y publicación por tag |
 | [TASK_TODO.md](./TASK_TODO.md) | Backlog activo |
-| [TASK_COMPLETED/README.md](./TASK_COMPLETED/README.md) | Reglas del archivo mensual: `2609.md`, `2610.md`, `2611.md`, `2612.md` |
+| [TASK_COMPLETED/README.md](./TASK_COMPLETED/README.md) | Reglas del archivo mensual: `2609.md`, `2610.md`, `2611.md`, `2612.md`, `2701.md` |
 
 ## Reglas de escritura
 
