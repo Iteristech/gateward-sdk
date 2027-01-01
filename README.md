@@ -26,10 +26,10 @@ OpenAPI** (`GET /api-docs/openapi.json`), no a mano.
 
 Todavía **no está publicado en npm** (falta la org `gateward` y el `NPM_TOKEN`, DIST-001).
 Cada tag `vX.Y.Z` crea un GitHub Release con el tarball ya compilado. Se instala desde la
-URL, sin clonar ni compilar:
+URL, sin clonar ni compilar. Pide Node 22 o posterior:
 
 ```bash
-pnpm add https://github.com/Iteristech/gateward-sdk/releases/download/v0.13.0/gateward-sdk-0.13.0.tgz
+pnpm add https://github.com/Iteristech/gateward-sdk/releases/download/v0.14.0/gateward-sdk-0.14.0.tgz
 ```
 
 Para desarrollar el SDK junto a una app, el repo clonado al lado, como hacen el dashboard y el demo:
@@ -627,7 +627,7 @@ Dos instancias del Core, con bases de datos separadas:
 
 | Ambiente | Core (`baseUrl`) | `environment` del app | `expectEnvironment` |
 |---|---|---|---|
-| Local, pruebas y staging | `https://stg-gateward-core.fondor.space` | `development`, `test` o `staging` | `["development", "test", "staging"]` |
+| Local, pruebas y staging | El de staging: pídelo a quien administra tu Gateward | `development`, `test` o `staging` | `["development", "test", "staging"]` |
 | Producción | `https://gateward-api.iteris.tech` | `production` | `"production"` |
 
 Local no monta su propio Core: apunta al de stg, así todos prueban sobre los

@@ -6836,7 +6836,7 @@ export interface operations {
                     "application/json": components["schemas"]["CreatedInvitationResponse"][];
                 };
             };
-            /** @description Empty or oversized batch, invalid email or expiry */
+            /** @description Empty or oversized batch, invalid email or expiry, or the address of an API key */
             400: {
                 headers: {
                     [name: string]: unknown;
