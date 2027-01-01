@@ -359,14 +359,14 @@ export class GatewardAuth extends AuthSession {
     });
   }
 
-  /** Confirm the change with the emailed token.
+  /** Confirm the change with the emailed token and the password of the account.
    *
    *  The Core revokes every session in the pool, so this IS a logout: the
    *  stored tokens are dead and the local session is cleared. Send the user
    *  back to login with the new address. */
-  async verifyEmailChange(token: string): Promise<void> {
+  async verifyEmailChange(token: string, password?: string): Promise<void> {
     await this.http.request<void>("POST", "/v1/auth/verify-email-change", {
-      body: { token },
+      body: { token, ...(password === undefined ? {} : { password }) },
     });
     await this.forgetLocalSession();
   }

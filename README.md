@@ -682,7 +682,7 @@ correo, le llega un código para `resetPassword`.
 
 ```ts
 await auth.changeEmail("nueva@app.com", password); // 202: manda confirmación
-await auth.verifyEmailChange(token);               // confirma → es un logout
+await auth.verifyEmailChange(token, password);     // confirma → es un logout
 await auth.deleteAccount(password);                // baja de ESTA app
 ```
 
