@@ -100,6 +100,23 @@ it("holds the sign-in until the address is confirmed, and then lets it in", asyn
   expect(await auth.listSessions()).toHaveLength(1);
 });
 
+it("gives the address to who reads the mailbox, not to who registered it first", async () => {
+  const who = email("squatted");
+  const stranger = client(strict);
+  await stranger.register(who, `${PASSWORD}-stranger`);
+
+  const owner = client(strict);
+  const code = await mailbox.token("verification", who);
+  const refused = await owner.verifyEmail(code, PASSWORD).catch((err: unknown) => err);
+  expect(refused).toMatchObject({ status: 401, code: "wrong_password" });
+
+  await owner.forgotPassword(who);
+  await owner.resetPassword(await mailbox.token("password_reset", who), PASSWORD);
+  await owner.login(who, PASSWORD);
+  expect((await owner.getUser()).email_verified).toBe(true);
+  expect(await statusOf(stranger.login(who, `${PASSWORD}-stranger`))).toBe(401);
+});
+
 it("takes the account of one app to another of its pool", async () => {
   const who = email("both");
   const here = client(strict);
