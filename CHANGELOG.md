@@ -17,6 +17,7 @@ que el SDK expone es `minor`; cambiar la firma de un método existente es
   400. Con un Core anterior se ignora. **Tu página de verificación tiene que mandarla**; el código que agrega tu app a una cuenta que ya
   existe va sin ella. Así el código solo no abre una cuenta que registró otra persona (SDK-094).
 - `verifyEmailChange(token, password)`: lo mismo para confirmar un cambio de correo (SDK-094).
+- Contrato al día con el Core 0.18.0.
 
 ### Corregido
 
