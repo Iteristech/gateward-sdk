@@ -587,8 +587,7 @@ new GatewardAuth({ baseUrl, appId, retry: { maxRetries: 3, baseDelayMs: 200 } })
 - **Error de red / 502·503·504** → reintenta **solo** en métodos idempotentes (GET/HEAD/OPTIONS/DELETE/PUT). **Nunca** POST/PATCH — podrían re-ejecutarse (ej. un `sendEvent` duplicado).
 - Backoff exponencial con jitter, cortable por `AbortSignal`. Desactivado por default.
 
-`timeoutMs` pone un límite a cada intento. Sin él, una llamada a un Core que no contesta puede esperar para siempre; en un
-backend conviene ponerlo. Al vencer cuenta como error de red: `GatewardError` con `status: 0`, o un reintento si toca.
+Cada intento tiene un límite: 30 s en `GatewardAuth` y 65 s en `GatewardServer`. Se cambia con `timeoutMs`, y `0` lo quita. Al vencer cuenta como error de red: `GatewardError` con `status: 0`, o un reintento si toca.
 El refresh de la sesión se vuelve a pedir una vez aunque no actives `retry`: el Core repite la misma respuesta durante 30 s.
 
 ## Ambientes y config de la app

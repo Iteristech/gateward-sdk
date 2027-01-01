@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { JoinWaitlistOptions } from "../core/access.js";
 import { GatewardError } from "../core/errors.js";
@@ -22,48 +22,70 @@ export interface RequestState {
   reset(): void;
 }
 
-/** Runs one request at a time and tracks it. `track` resolves `true` on
- *  success and `false` on failure instead of throwing, so an event handler
- *  can `if (await join(email)) …` with no try/catch. */
-function useRequestState(): RequestState & {
+/** `track` resolves `true` on success and `false` on failure instead of
+ *  throwing, so an event handler can `if (await join(email)) …` with no
+ *  try/catch. Of two at once, the last one is what the state tells. `submit` is
+ *  for what must not go twice: while one is on its way it sends nothing and
+ *  resolves `false`. */
+function useRequestState(): {
+  state: RequestState;
   track(work: () => Promise<unknown>): Promise<boolean>;
+  submit(work: () => Promise<unknown>): Promise<boolean>;
 } {
   const [status, setStatus] = useState<RequestStatus>("idle");
   const [error, setError] = useState<Error | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-  const alive = useRef(true);
-  useEffect(() => {
-    alive.current = true;
-    return () => {
-      alive.current = false;
-    };
-  }, []);
+  const latest = useRef(0);
+  const submitting = useRef(false);
 
-  const track = useCallback(async (work: () => Promise<unknown>) => {
-    setStatus("pending");
+  const begin = useCallback((next: RequestStatus) => {
+    setStatus(next);
     setError(null);
     setFieldErrors({});
-    try {
-      await work();
-      if (alive.current) setStatus("done");
-      return true;
-    } catch (e) {
-      if (alive.current) {
-        setError(e instanceof Error ? e : new Error(String(e)));
-        setFieldErrors(e instanceof GatewardError ? (e.fieldErrors ?? {}) : {});
-        setStatus("error");
+    return ++latest.current;
+  }, []);
+
+  useEffect(() => () => void latest.current++, []);
+
+  const track = useCallback(
+    async (work: () => Promise<unknown>) => {
+      const id = begin("pending");
+      try {
+        await work();
+        if (id === latest.current) setStatus("done");
+        return true;
+      } catch (e) {
+        if (id === latest.current) {
+          setError(e instanceof Error ? e : new Error(String(e)));
+          setFieldErrors(e instanceof GatewardError ? (e.fieldErrors ?? {}) : {});
+          setStatus("error");
+        }
+        return false;
       }
-      return false;
-    }
-  }, []);
+    },
+    [begin],
+  );
 
-  const reset = useCallback(() => {
-    setStatus("idle");
-    setError(null);
-    setFieldErrors({});
-  }, []);
+  const submit = useCallback(
+    async (work: () => Promise<unknown>) => {
+      if (submitting.current) return false;
+      submitting.current = true;
+      try {
+        return await track(work);
+      } finally {
+        submitting.current = false;
+      }
+    },
+    [track],
+  );
 
-  return { status, error, fieldErrors, reset, track };
+  const reset = useCallback(() => void begin("idle"), [begin]);
+
+  const state = useMemo(
+    () => ({ status, error, fieldErrors, reset }),
+    [status, error, fieldErrors, reset],
+  );
+  return { state, track, submit };
 }
 
 export interface UseWaitlist extends RequestState {
@@ -74,12 +96,15 @@ export interface UseWaitlist extends RequestState {
 /** Join the app's waiting list and confirm the place from the emailed code. */
 export function useWaitlist(): UseWaitlist {
   const { auth } = useAuth();
-  const { track, ...state } = useRequestState();
-  return {
-    ...state,
-    join: (email, opts) => track(() => auth.joinWaitlist(email, opts)),
-    confirm: (token) => track(() => auth.confirmWaitlist(token)),
-  };
+  const { state, track, submit } = useRequestState();
+  const actions = useMemo<Omit<UseWaitlist, keyof RequestState>>(
+    () => ({
+      join: (email, opts) => submit(() => auth.joinWaitlist(email, opts)),
+      confirm: (token) => track(() => auth.confirmWaitlist(token)),
+    }),
+    [auth, track, submit],
+  );
+  return useMemo(() => ({ ...state, ...actions }), [state, actions]);
 }
 
 export interface UseSubscription extends RequestState {
@@ -91,13 +116,16 @@ export interface UseSubscription extends RequestState {
 /** One mailing list, for visitors without an account. */
 export function useSubscription(list: string): UseSubscription {
   const { auth } = useAuth();
-  const { track, ...state } = useRequestState();
-  return {
-    ...state,
-    subscribe: (email, opts) => track(() => auth.subscribeToList(list, email, opts)),
-    confirm: (token) => track(() => auth.confirmSubscription(token)),
-    unsubscribe: (token) => track(() => auth.unsubscribeFromList(token)),
-  };
+  const { state, track, submit } = useRequestState();
+  const actions = useMemo<Omit<UseSubscription, keyof RequestState>>(
+    () => ({
+      subscribe: (email, opts) => submit(() => auth.subscribeToList(list, email, opts)),
+      confirm: (token) => track(() => auth.confirmSubscription(token)),
+      unsubscribe: (token) => track(() => auth.unsubscribeFromList(token)),
+    }),
+    [auth, list, track, submit],
+  );
+  return useMemo(() => ({ ...state, ...actions }), [state, actions]);
 }
 
 export interface UseSubscriptions extends RequestState {
@@ -111,7 +139,7 @@ export interface UseSubscriptions extends RequestState {
  *  session is authenticated. */
 export function useSubscriptions(): UseSubscriptions {
   const { auth, user } = useAuth();
-  const { track, ...state } = useRequestState();
+  const { state, track } = useRequestState();
   const [lists, setLists] = useState<MySubscription[] | null>(null);
   const userId = user?.user_id;
   // Another tab can sign someone else in while a request is under way.
@@ -132,16 +160,17 @@ export function useSubscriptions(): UseSubscriptions {
     if (userId) void refresh();
   }, [userId, refresh]);
 
-  return {
-    ...state,
-    lists,
-    refresh,
-    set: async (list, subscribed) => {
-      const ok = await track(() => auth.setSubscription(list, subscribed));
-      if (ok) setLists(await auth.listSubscriptions().catch(() => lists));
-      return ok;
-    },
-  };
+  const set = useCallback(
+    (list: string, subscribed: boolean) =>
+      track(async () => {
+        const status = await auth.setSubscription(list, subscribed);
+        if (owner.current !== userId) return;
+        setLists((now) => now?.map((l) => (l.slug === list ? { ...l, status } : l)) ?? null);
+      }),
+    [auth, track, userId],
+  );
+
+  return useMemo(() => ({ ...state, lists, refresh, set }), [state, lists, refresh, set]);
 }
 
 export interface UseForm extends RequestState {
@@ -159,7 +188,7 @@ export interface UseForm extends RequestState {
  *  leaves `fieldErrors` naming every failing field. */
 export function useForm(slug: string): UseForm {
   const { auth } = useAuth();
-  const { track, ...state } = useRequestState();
+  const { state, track, submit: once } = useRequestState();
   const [form, setForm] = useState<PublicForm | null>(null);
   const [loading, setLoading] = useState(true);
   const shownAt = useRef(Date.now());
@@ -186,11 +215,11 @@ export function useForm(slug: string): UseForm {
     };
   }, [auth, slug, track]);
 
-  return {
-    ...state,
-    form,
-    loading,
-    submit: (values, opts) =>
-      track(() => auth.submitForm(slug, values, { ...opts, startedAt: shownAt.current })),
-  };
+  const submit = useCallback<UseForm["submit"]>(
+    (values, opts) =>
+      once(() => auth.submitForm(slug, values, { ...opts, startedAt: shownAt.current })),
+    [auth, slug, once],
+  );
+
+  return useMemo(() => ({ ...state, form, loading, submit }), [state, form, loading, submit]);
 }
