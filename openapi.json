@@ -6,7 +6,7 @@
     "license": {
       "name": "Proprietary"
     },
-    "version": "0.19.1"
+    "version": "0.20.0"
   },
   "paths": {
     "/.well-known/jwks.json": {
@@ -61,7 +61,7 @@
         "tags": [
           "health"
         ],
-        "summary": "OBS-002: liveness probe — returns 200 as long as the process is\nrunning and can accept connections. Does NOT check dependencies\n(Postgres/Redis) — a blip in a dependency should not restart the\ncontainer, only deschedule it from the load balancer (readiness's job).\nThis is what the container HEALTHCHECK hits.",
+        "summary": "OBS-002: liveness probe — returns 200 as long as the process is\nrunning and can accept connections. Does NOT check dependencies\n(Postgres/Redis) — a blip in a dependency should not restart the\ncontainer, only deschedule it from the load balancer (readiness's job).",
         "operationId": "health",
         "responses": {
           "200": {
@@ -796,7 +796,7 @@
             }
           },
           "409": {
-            "description": "That email already has an account in the pool",
+            "description": "That email belongs to a person of the pool, or to a blocked service account",
             "content": {
               "application/json": {
                 "schema": {
@@ -1636,10 +1636,10 @@
             "schema": {
               "oneOf": [
                 {
-                  "type": "null"
+                  "$ref": "#/components/schemas/AccountStatus"
                 },
                 {
-                  "$ref": "#/components/schemas/AccountStatus"
+                  "type": "null"
                 }
               ]
             }
@@ -10964,11 +10964,11 @@
           "client_info": {
             "oneOf": [
               {
-                "type": "null"
-              },
-              {
                 "$ref": "#/components/schemas/ClientInfo",
                 "description": "Parsed client context (browser/os/device/country/timezone/…)."
+              },
+              {
+                "type": "null"
               }
             ]
           },
@@ -11006,11 +11006,11 @@
           "risk": {
             "oneOf": [
               {
-                "type": "null"
-              },
-              {
                 "$ref": "#/components/schemas/SignInRisk",
                 "description": "How it looked when it was opened. Missing in sessions from before 0.14."
+              },
+              {
+                "type": "null"
               }
             ]
           },
@@ -11353,11 +11353,11 @@
           "captcha": {
             "oneOf": [
               {
-                "type": "null"
-              },
-              {
                 "$ref": "#/components/schemas/AppCaptchaConfig",
                 "description": "CAPTCHA-001: present when some endpoint asks for a challenge."
+              },
+              {
+                "type": "null"
               }
             ]
           },
@@ -11847,11 +11847,11 @@
           "session": {
             "oneOf": [
               {
-                "type": "null"
-              },
-              {
                 "$ref": "#/components/schemas/TokenResponse",
                 "description": "The session, when this ended a sign-in. Absent too if the 10 minutes ran out in between:\nthe factor is on, sign in again."
+              },
+              {
+                "type": "null"
               }
             ]
           }
@@ -11910,13 +11910,6 @@
             ],
             "description": "`suspicious`, `compromised`, `abuse` or `other`, on `admin_user_blocked` / `admin_user_banned`."
           },
-          "email": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "Service-account email on `api_key_issued`."
-          },
           "keys": {
             "type": [
               "array",
@@ -11933,6 +11926,14 @@
               "null"
             ],
             "description": "New `account_status` on admin status changes."
+          },
+          "owner_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "The service account the key acts for, on `api_key_issued`."
           },
           "reason": {
             "type": [
@@ -11992,7 +11993,8 @@
             "format": "uuid"
           },
           "email": {
-            "type": "string"
+            "type": "string",
+            "description": "Names the service account. With one that already has keys, this is one more: put it in\nplace and then revoke the old one."
           },
           "expires_at": {
             "type": [
@@ -12043,11 +12045,11 @@
           "email_locale": {
             "oneOf": [
               {
-                "type": "null"
-              },
-              {
                 "$ref": "#/components/schemas/EmailLocale",
                 "description": "EMAIL-002. Omitted means `en`."
+              },
+              {
+                "type": "null"
               }
             ]
           },
@@ -12071,11 +12073,11 @@
           "mfa_policy": {
             "oneOf": [
               {
-                "type": "null"
-              },
-              {
                 "$ref": "#/components/schemas/MfaPolicy",
                 "description": "AUTH-014. Omitted means `off`. With `required` the app needs an email provider, and a client\nthat handles `email_code_required` and `mfa_required`: who has no second factor yet reads a\ncode in their mailbox and then sets it up."
+              },
+              {
+                "type": "null"
               }
             ]
           },
@@ -12085,11 +12087,11 @@
           "password_policy": {
             "oneOf": [
               {
-                "type": "null"
-              },
-              {
                 "$ref": "#/components/schemas/PasswordPolicy",
                 "description": "APP-POLICY-001. Omitted means the Core default (min 8, max 128, no\ncharacter-class requirements)."
+              },
+              {
+                "type": "null"
               }
             ]
           },
@@ -12102,11 +12104,11 @@
           "registration_mode": {
             "oneOf": [
               {
-                "type": "null"
-              },
-              {
                 "$ref": "#/components/schemas/RegistrationMode",
                 "description": "ACCESS-001. Omitted means `open`."
+              },
+              {
+                "type": "null"
               }
             ]
           },
@@ -13049,11 +13051,11 @@
           "account_status": {
             "oneOf": [
               {
-                "type": "null"
-              },
-              {
                 "$ref": "#/components/schemas/AccountStatus",
                 "description": "`active`, `unverified`, `blocked` or `banned`. Default: `active`, or\n`unverified` when the address is not verified and the app asks for it."
+              },
+              {
+                "type": "null"
               }
             ]
           },
@@ -13077,10 +13079,10 @@
           "role": {
             "oneOf": [
               {
-                "type": "null"
+                "$ref": "#/components/schemas/MembershipRole"
               },
               {
-                "$ref": "#/components/schemas/MembershipRole"
+                "type": "null"
               }
             ]
           }
@@ -13151,11 +13153,11 @@
           "role": {
             "oneOf": [
               {
-                "type": "null"
-              },
-              {
                 "$ref": "#/components/schemas/MembershipRole",
                 "description": "Defaults to `member`."
+              },
+              {
+                "type": "null"
               }
             ]
           }
@@ -13408,11 +13410,11 @@
           "app": {
             "oneOf": [
               {
-                "type": "null"
-              },
-              {
                 "$ref": "#/components/schemas/LaunchCheckApp",
                 "description": "Missing when it is about the platform."
+              },
+              {
+                "type": "null"
               }
             ]
           },
@@ -13641,11 +13643,11 @@
           "status": {
             "oneOf": [
               {
-                "type": "null"
-              },
-              {
                 "$ref": "#/components/schemas/AccountStatus",
                 "description": "Filter by account status (e.g. `blocked`) — server-side so the\ndashboard doesn't fetch everything to show blocked users."
+              },
+              {
+                "type": "null"
               }
             ]
           }
@@ -13753,11 +13755,11 @@
           "membership_role": {
             "oneOf": [
               {
-                "type": "null"
-              },
-              {
                 "$ref": "#/components/schemas/MembershipRole",
                 "description": "Role in the caller's app — `null` for a platform-admin session,\nwhich isn't scoped to an app."
+              },
+              {
+                "type": "null"
               }
             ]
           },
@@ -14862,11 +14864,11 @@
           "role": {
             "oneOf": [
               {
-                "type": "null"
-              },
-              {
                 "$ref": "#/components/schemas/MembershipRole",
                 "description": "Role the invitations grant. Default `member`."
+              },
+              {
+                "type": "null"
               }
             ]
           },
@@ -15252,10 +15254,10 @@
           "captcha": {
             "oneOf": [
               {
-                "type": "null"
+                "$ref": "#/components/schemas/CaptchaChallenge"
               },
               {
-                "$ref": "#/components/schemas/CaptchaChallenge"
+                "type": "null"
               }
             ]
           },
@@ -15327,11 +15329,11 @@
           "cause": {
             "oneOf": [
               {
-                "type": "null"
-              },
-              {
                 "$ref": "#/components/schemas/StatusCause",
                 "description": "Missing when the account was let back in."
+              },
+              {
+                "type": "null"
               }
             ]
           },
@@ -15752,10 +15754,10 @@
           "email_locale": {
             "oneOf": [
               {
-                "type": "null"
+                "$ref": "#/components/schemas/EmailLocale"
               },
               {
-                "$ref": "#/components/schemas/EmailLocale"
+                "type": "null"
               }
             ]
           },
@@ -15775,10 +15777,10 @@
           "mfa_policy": {
             "oneOf": [
               {
-                "type": "null"
+                "$ref": "#/components/schemas/MfaPolicy"
               },
               {
-                "$ref": "#/components/schemas/MfaPolicy"
+                "type": "null"
               }
             ]
           },
@@ -15791,10 +15793,10 @@
           "password_policy": {
             "oneOf": [
               {
-                "type": "null"
+                "$ref": "#/components/schemas/PasswordPolicy"
               },
               {
-                "$ref": "#/components/schemas/PasswordPolicy"
+                "type": "null"
               }
             ]
           },
@@ -15810,10 +15812,10 @@
           "registration_mode": {
             "oneOf": [
               {
-                "type": "null"
+                "$ref": "#/components/schemas/RegistrationMode"
               },
               {
-                "$ref": "#/components/schemas/RegistrationMode"
+                "type": "null"
               }
             ]
           },
@@ -15909,11 +15911,11 @@
           "cause": {
             "oneOf": [
               {
-                "type": "null"
-              },
-              {
                 "$ref": "#/components/schemas/StatusCause",
                 "description": "What kind of problem it is, when blocking or banning. `other` when missing."
+              },
+              {
+                "type": "null"
               }
             ]
           },

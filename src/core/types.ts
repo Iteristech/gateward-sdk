@@ -77,8 +77,8 @@ export interface GatewardClaims {
   sub: string;
   ecosystem_id: string;
   identity_pool_id: string;
-  /** Absent for platform-admin tokens. */
-  app_id?: string;
+  /** `null` in platform-admin tokens. */
+  app_id: string | null;
   session_id: string;
   actor_kind: ActorKind;
   scopes: string[];

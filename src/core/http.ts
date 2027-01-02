@@ -82,6 +82,8 @@ export interface RequestOptions {
   /** Extra headers, merged last. */
   headers?: Record<string, string>;
   signal?: AbortSignal;
+  /** What hooks and errors see instead of a path with a secret in it. */
+  shownPath?: string;
   /** A shorter limit than the client's, for this request. */
   timeoutMs?: number;
 }
@@ -147,8 +149,9 @@ export class HttpClient {
     path: string,
     opts: RequestOptions,
   ): Promise<{ data: T; totalCount: number | undefined }> {
-    if (DOT_SEGMENT.test(path)) {
-      throw new Error(`refusing ${method} ${path}: "." and ".." are not valid ids`);
+    const shown = opts.shownPath ?? path;
+    if (BAD_SEGMENT.test(path)) {
+      throw new Error(`refusing ${method} ${shown}: an id cannot be empty, "." or ".."`);
     }
     const url = new URL(this.baseUrl + path);
     for (const [k, v] of Object.entries(opts.query ?? {})) {
@@ -168,6 +171,8 @@ export class HttpClient {
       method,
       headers,
       ...(opts.body !== undefined ? { body: JSON.stringify(opts.body) } : {}),
+      // Followed, it would hand the key to another host: fetch only drops `Authorization`.
+      ...(opts.apiKey ? { redirect: "manual" as const } : {}),
     };
     const limit = Math.min(this.timeoutMs || Infinity, opts.timeoutMs || Infinity);
     const idempotent = IDEMPOTENT_METHODS.has(method.toUpperCase());
@@ -179,7 +184,7 @@ export class HttpClient {
     };
 
     for (let attempt = 0; ; attempt++) {
-      this.fire(this.hooks?.onRequest, { method, path });
+      this.fire(this.hooks?.onRequest, { method, path: shown });
 
       let answer: Awaited<ReturnType<typeof attemptOnce>> | undefined;
       let cause: unknown;
@@ -194,14 +199,15 @@ export class HttpClient {
       // Network failure (status 0): retry only idempotent methods.
       if (!answer) {
         if (this.canRetry(0, idempotent, attempt)) {
-          await this.waitBeforeRetry(method, path, attempt, 0, null, opts.signal);
+          await this.waitBeforeRetry(method, shown, attempt, 0, null, opts.signal);
           continue;
         }
         const error = new GatewardError(
-          `network error calling ${method} ${path}: ${String(cause)}`,
+          // Some runtimes quote the address in the cause, and a search there is somebody's email.
+          `network error calling ${method} ${shown}: ${String(cause).replaceAll(url.search, "").replaceAll(path, shown)}`,
           0,
         );
-        this.fire(this.hooks?.onError, { method, path, error });
+        this.fire(this.hooks?.onError, { method, path: shown, error });
         throw error;
       }
 
@@ -209,14 +215,14 @@ export class HttpClient {
       if (!res.ok) {
         const retryAfter = res.headers.get("retry-after");
         if (this.canRetry(res.status, idempotent, attempt, retryAfter)) {
-          await this.waitBeforeRetry(method, path, attempt, res.status, retryAfter, opts.signal);
+          await this.waitBeforeRetry(method, shown, attempt, res.status, retryAfter, opts.signal);
           continue;
         }
         const error = responseError(res.status, parsed);
-        this.fire(this.hooks?.onError, { method, path, error });
+        this.fire(this.hooks?.onError, { method, path: shown, error });
         throw error;
       }
-      this.fire(this.hooks?.onResponse, { method, path, status: res.status });
+      this.fire(this.hooks?.onResponse, { method, path: shown, status: res.status });
       return { data: parsed as T, totalCount: totalCountOf(res) };
     }
   }
@@ -278,8 +284,9 @@ export class HttpClient {
 
 const DEFAULT_TIMEOUT_MS = 30_000;
 const IDEMPOTENT_METHODS = new Set(["GET", "HEAD", "OPTIONS", "DELETE", "PUT"]);
-/** URL parsing resolves these even percent-encoded, changing the endpoint. */
-const DOT_SEGMENT = /^[^?#]*\/(\.|%2e){1,2}(?=[/?#]|$)/i;
+/** Another endpoint: nothing between two slashes, or dots that URL parsing
+ *  resolves even percent-encoded. */
+const BAD_SEGMENT = /^[^?#]*\/(\.|%2e){0,2}(?=[/?#]|$)/i;
 const GATEWAY_STATUS = new Set([502, 503, 504]);
 
 function resolveRetry(retry: RetryOptions | boolean | undefined): ResolvedRetry {
@@ -356,6 +363,9 @@ function responseError(status: number, body: unknown): GatewardError {
 function errorMessage(status: number, body: unknown): string {
   if (body && typeof body === "object" && "error" in body) {
     return `Gateward ${status}: ${String((body as { error: unknown }).error)}`;
+  }
+  if (status >= 300 && status < 400) {
+    return `Gateward ${status}: the address redirects, and the API key does not follow. Set baseUrl to where it leads`;
   }
   // Not the Core but something in between, with a page of its own. All of it is in `body`.
   if (typeof body === "string" && body) return `Gateward ${status}: ${excerpt(body)}`;

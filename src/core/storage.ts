@@ -41,12 +41,12 @@ export class MemoryStorage implements TokenStorage {
 }
 
 /** Backs the token set with a Web Storage area (localStorage by default).
- *  Throws if no Web Storage is available in the current runtime. */
+ *  Throws if there is none: a server, or a browser that blocks it. */
 export function createWebStorage(
   key = "gateward.tokens",
   area?: Storage,
 ): TokenStorage {
-  const store = area ?? globalThis.localStorage;
+  const store = area ?? localStorageOrNull();
   if (!store) throw new Error("no Web Storage available in this runtime");
   return {
     lockName: `gateward.refresh:${key}`,
@@ -72,6 +72,15 @@ export function createWebStorage(
       return () => window.removeEventListener("storage", onStorage);
     },
   };
+}
+
+function localStorageOrNull(): Storage | null {
+  try {
+    return globalThis.localStorage ?? null;
+  } catch {
+    // Blocked by the browser: reading the property is what throws.
+    return null;
+  }
 }
 
 function parseTokens(raw: string | null): TokenSet | null {
