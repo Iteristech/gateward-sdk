@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import { GatewardAuth, createWebStorage, type FetchLike } from "../src/index.js";
+import { GatewardServer } from "../src/server.js";
 import { stubFetch, fakeAccessToken, type StubResponse } from "./helpers.js";
 
 const BASE = "https://core.test";
@@ -52,6 +53,17 @@ describe("observability hooks", () => {
       expect.objectContaining({ path: "/v1/auth/login" }),
     );
     expect(onError.mock.calls[0]![0].error.status).toBe(401);
+  });
+
+  it("never see whom a search was for", async () => {
+    const onError = vi.fn();
+    const fetch = (async (url: string) => {
+      throw new TypeError(`error sending request for url (${url})`);
+    }) as unknown as FetchLike;
+    const server = new GatewardServer({ baseUrl: BASE, apiKey: "gw_key", hooks: { onError }, fetch });
+    const error = await server.findAccounts({ email: "ana@example.com", limit: 5 }).catch(String);
+    expect(error).toContain("error sending request for url (https://core.test/v1/admin/users)");
+    expect(onError.mock.calls[0]![0].error.message).not.toContain("ana");
   });
 
   it("never see the token of an unsubscribe link", async () => {

@@ -203,8 +203,8 @@ export class HttpClient {
           continue;
         }
         const error = new GatewardError(
-          // Some runtimes quote the address in the cause.
-          `network error calling ${method} ${shown}: ${String(cause).replaceAll(path, shown)}`,
+          // Some runtimes quote the address in the cause, and a search there is somebody's email.
+          `network error calling ${method} ${shown}: ${String(cause).replaceAll(url.search, "").replaceAll(path, shown)}`,
           0,
         );
         this.fire(this.hooks?.onError, { method, path: shown, error });
