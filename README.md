@@ -29,7 +29,7 @@ Cada tag `vX.Y.Z` crea un GitHub Release con el tarball ya compilado. Se instala
 URL, sin clonar ni compilar. Pide Node 22 o posterior:
 
 ```bash
-pnpm add https://github.com/Iteristech/gateward-sdk/releases/download/v0.14.0/gateward-sdk-0.14.0.tgz
+pnpm add https://github.com/Iteristech/gateward-sdk/releases/download/v0.15.0/gateward-sdk-0.15.0.tgz
 ```
 
 Para desarrollar el SDK junto a una app, el repo clonado al lado, como hacen el dashboard y el demo:

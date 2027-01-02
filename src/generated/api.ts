@@ -52,7 +52,6 @@ export interface paths {
          *     running and can accept connections. Does NOT check dependencies
          *     (Postgres/Redis) — a blip in a dependency should not restart the
          *     container, only deschedule it from the load balancer (readiness's job).
-         *     This is what the container HEALTHCHECK hits.
          */
         get: operations["health"];
         put?: never;
@@ -2537,12 +2536,15 @@ export interface components {
             api_key_id?: string | null;
             /** @description `suspicious`, `compromised`, `abuse` or `other`, on `admin_user_blocked` / `admin_user_banned`. */
             cause?: string | null;
-            /** @description Service-account email on `api_key_issued`. */
-            email?: string | null;
             /** @description Top-level keys touched by a metadata patch (`*_metadata_updated`). */
             keys?: string[] | null;
             /** @description New `account_status` on admin status changes. */
             new_status?: string | null;
+            /**
+             * Format: uuid
+             * @description The service account the key acts for, on `api_key_issued`.
+             */
+            owner_id?: string | null;
             /** @description Why something was refused (`captcha_*`, `login_*`). The reason of a block is in the history of the account. */
             reason?: string | null;
             /** @description Granted scopes on `api_key_issued`. */
@@ -2558,6 +2560,10 @@ export interface components {
             app_id?: string | null;
             /** Format: uuid */
             ecosystem_id: string;
+            /**
+             * @description Names the service account. With one that already has keys, this is one more: put it in
+             *     place and then revoke the old one.
+             */
             email: string;
             /**
              * Format: date-time
@@ -4569,7 +4575,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description That email already has an account in the pool */
+            /** @description That email belongs to a person of the pool, or to a blocked service account */
             409: {
                 headers: {
                     [name: string]: unknown;
