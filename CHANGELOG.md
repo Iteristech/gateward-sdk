@@ -9,6 +9,8 @@ que el SDK expone es `minor`; cambiar la firma de un método existente es
 
 ## [Unreleased]
 
+## [0.15.0] - 2027-01-02
+
 ### Seguridad
 
 - `GatewardServer` pide un `baseUrl` con `https`, salvo en `localhost`: la API key viaja en cada petición. **Puede romper** a quien llega al Core por
@@ -28,7 +30,8 @@ que el SDK expone es `minor`; cambiar la firma de un método existente es
 - `GatewardClaims.app_id` es `string | null`: los tokens de un admin de plataforma lo traen en `null`, no ausente. **Puede romper** la
   compilación de quien lo asigna a `string | undefined` (SDK-134).
 - Que otra pestaña renueve la sesión ya no borra al usuario en caché: con varias abiertas, cada renovación volvía a pedir `/v1/auth/me` (SDK-134).
-- Tipos al día con el Core 0.19.2: un campo que puede ser nulo se escribe `X | null` y ya no `null | X`. Es el mismo tipo (SDK-133).
+- Tipos al día con el Core 0.20.0: el evento `api_key_issued` lleva `owner_id` y ya no el correo de la cuenta de servicio (SDK-135). Un campo que
+  puede ser nulo se escribe `X | null` y ya no `null | X`; es el mismo tipo (SDK-133).
 
 ## [0.14.0] - 2027-01-01
 

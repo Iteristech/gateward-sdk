@@ -6,7 +6,7 @@
     "license": {
       "name": "Proprietary"
     },
-    "version": "0.19.2"
+    "version": "0.20.0"
   },
   "paths": {
     "/.well-known/jwks.json": {
@@ -61,7 +61,7 @@
         "tags": [
           "health"
         ],
-        "summary": "OBS-002: liveness probe — returns 200 as long as the process is\nrunning and can accept connections. Does NOT check dependencies\n(Postgres/Redis) — a blip in a dependency should not restart the\ncontainer, only deschedule it from the load balancer (readiness's job).\nThis is what the container HEALTHCHECK hits.",
+        "summary": "OBS-002: liveness probe — returns 200 as long as the process is\nrunning and can accept connections. Does NOT check dependencies\n(Postgres/Redis) — a blip in a dependency should not restart the\ncontainer, only deschedule it from the load balancer (readiness's job).",
         "operationId": "health",
         "responses": {
           "200": {
@@ -796,7 +796,7 @@
             }
           },
           "409": {
-            "description": "That email already has an account in the pool",
+            "description": "That email belongs to a person of the pool, or to a blocked service account",
             "content": {
               "application/json": {
                 "schema": {
@@ -11910,13 +11910,6 @@
             ],
             "description": "`suspicious`, `compromised`, `abuse` or `other`, on `admin_user_blocked` / `admin_user_banned`."
           },
-          "email": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "Service-account email on `api_key_issued`."
-          },
           "keys": {
             "type": [
               "array",
@@ -11933,6 +11926,14 @@
               "null"
             ],
             "description": "New `account_status` on admin status changes."
+          },
+          "owner_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "The service account the key acts for, on `api_key_issued`."
           },
           "reason": {
             "type": [
@@ -11992,7 +11993,8 @@
             "format": "uuid"
           },
           "email": {
-            "type": "string"
+            "type": "string",
+            "description": "Names the service account. With one that already has keys, this is one more: put it in\nplace and then revoke the old one."
           },
           "expires_at": {
             "type": [
