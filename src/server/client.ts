@@ -3,7 +3,11 @@ import type { FetchLike } from "../core/types.js";
 import type { VerifyOptions } from "../jwt/verify.js";
 
 export interface GatewardServerOptions {
+  /** `https:`, since the key travels in every request. */
   baseUrl: string;
+  /** Take an `http:` address that is not this machine, such as a container on
+   *  the same private network. Off: the constructor throws. */
+  allowHttp?: boolean;
   /** Service-account API key, sent as `X-API-Key`. */
   apiKey: string;
   /** App id, sent as `X-Gateward-App-Id` when set, and the audience
@@ -34,12 +38,18 @@ export interface GatewardServerOptions {
   >;
 }
 
+const LOOPBACK = /^(localhost|.+\.localhost|127(\.\d+){3}|\[::1\])$/;
+
 /** What every group of methods of `GatewardServer` needs: the API key and who to call. */
 export abstract class ServerClient {
   protected readonly http: HttpClient;
   protected readonly auth: { readonly apiKey: string };
 
   constructor(opts: GatewardServerOptions) {
+    const { protocol, hostname } = new URL(opts.baseUrl);
+    if (protocol !== "https:" && !opts.allowHttp && !LOOPBACK.test(hostname)) {
+      throw new Error(`baseUrl must be https, or the API key travels in the clear: ${hostname}`);
+    }
     this.http = new HttpClient({
       baseUrl: opts.baseUrl,
       ...(opts.appId ? { appId: opts.appId } : {}),

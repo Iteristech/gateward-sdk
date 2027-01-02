@@ -1,9 +1,16 @@
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
 import { describe, it, expect } from "vitest";
 import { GatewardServer } from "../src/server.js";
 import { stubFetch } from "./helpers.js";
 
 const BASE = "https://core.test";
 const KEY = "gw_test_key";
+
+async function listen(server: Server): Promise<string> {
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+}
 
 describe("GatewardServer", () => {
   it("sendEvent posts to /v1/events with the API key and namespaced type", async () => {
@@ -123,12 +130,49 @@ describe("ids in request paths", () => {
     ]);
   });
 
-  it.each([".", ".."])("reject %s, which the URL would resolve away", async (id) => {
+  it.each(["", ".", ".."])("reject %j, which would be another endpoint", async (id) => {
     const { fetch, calls } = stubFetch([]);
     const server = new GatewardServer({ baseUrl: BASE, apiKey: KEY, fetch });
 
-    await expect(server.getUserMetadata(id)).rejects.toThrow(/not valid ids/);
-    await expect(server.revokeInvitation("a1", id)).rejects.toThrow(/not valid ids/);
+    await expect(server.getUserMetadata(id)).rejects.toThrow(/refusing GET/);
+    await expect(server.revokeInvitation("a1", id)).rejects.toThrow(/refusing DELETE/);
     expect(calls).toEqual([]);
   });
+});
+
+describe("where the API key goes", () => {
+  it("is never to the host of a redirect", async () => {
+    const reached: unknown[] = [];
+    const elsewhere = createServer((req, res) => {
+      reached.push(req.headers["x-api-key"]);
+      res.end("[]");
+    });
+    const there = await listen(elsewhere);
+    const core = createServer((_req, res) => res.writeHead(307, { location: `${there}/v1/events` }).end());
+    const server = new GatewardServer({ baseUrl: await listen(core), apiKey: KEY });
+
+    await expect(server.listEvents()).rejects.toThrow(/307: the address redirects/);
+    await expect(server.sendEvent({ eventType: "app.x" })).rejects.toMatchObject({ status: 307 });
+    expect(reached).toEqual([]);
+
+    core.close();
+    elsewhere.close();
+  });
+
+  it.each(["http://core.example.com", "http://10.0.0.4:8080", "http://localhost.example.com", "http://127.example.com"])(
+    "is not over %s, unless told to",
+    (baseUrl) => {
+      const { fetch } = stubFetch([]);
+      expect(() => new GatewardServer({ baseUrl, apiKey: KEY, fetch })).toThrow(/must be https/);
+      expect(() => new GatewardServer({ baseUrl, apiKey: KEY, fetch, allowHttp: true })).not.toThrow();
+    },
+  );
+
+  it.each(["http://localhost:8080", "http://core.localhost", "http://127.0.0.1:8080", "http://[::1]:8080"])(
+    "is over %s, which stays in this machine",
+    (baseUrl) => {
+      const { fetch } = stubFetch([]);
+      expect(() => new GatewardServer({ baseUrl, apiKey: KEY, fetch })).not.toThrow();
+    },
+  );
 });

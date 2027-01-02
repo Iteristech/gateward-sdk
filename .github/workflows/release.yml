@@ -1,7 +1,7 @@
 name: release
 
-# Al pushear un tag `vX.Y.Z` de `main`: GitHub Release con el tarball instalable y, si hay
-# NPM_TOKEN, npm. Solo `build` corre código del repo y sus dependencias, y no puede escribir nada.
+# Al pushear un tag `vX.Y.Z` de `main`: GitHub Release con el tarball instalable y, cuando se
+# encienda, npm. Solo `build` corre código del repo y sus dependencias, y no puede escribir nada.
 on:
   push:
     tags: ["v*.*.*"]
@@ -92,26 +92,22 @@ jobs:
 
   npm:
     needs: build
-    # npm solo acepta la firma de procedencia hecha en un runner de GitHub.
+    # Apagado hasta que npm conozca este workflow (DIST-001, docs/GUIDES/RELEASING.md).
+    if: vars.NPM_PUBLISH == 'true'
+    # npm solo cree en la identidad de un runner de GitHub. No hay token que guardar ni que robar.
     runs-on: ubuntu-latest
+    environment: npm
     timeout-minutes: 5
     permissions:
       id-token: write
-    env:
-      # Un `if` no ve los secrets; este flag sí. Sin NPM_TOKEN (DIST-001) no se publica.
-      HAS_NPM: ${{ secrets.NPM_TOKEN != '' }}
     steps:
       - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
-        if: env.HAS_NPM == 'true'
         with:
           name: tarball
+      # Node 24 trae npm 11; el 10 de Node 22 no sabe publicar sin token.
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
-        if: env.HAS_NPM == 'true'
         with:
-          node-version: 22
+          node-version: 24
           package-manager-cache: false
           registry-url: https://registry.npmjs.org
-      - if: env.HAS_NPM == 'true'
-        run: npm publish ./gateward-sdk-*.tgz --provenance --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - run: npm publish ./gateward-sdk-*.tgz --access public

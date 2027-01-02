@@ -27,18 +27,26 @@ estricto.
 
 ## Sin npm todavía
 
-El workflow crea el GitHub Release con el `.tgz` y salta la publicación en npm si no hay
-`NPM_TOKEN`. Instalación por URL: [README](../../README.md#instalación).
+El workflow crea el GitHub Release con el `.tgz` y salta la publicación en npm mientras la variable
+`NPM_PUBLISH` del repo no valga `true`. Instalación por URL: [README](../../README.md#instalación).
 
 ## Primer release
 
 Una sola vez, antes del primer tag:
 
 1. Crear la org `gateward` en npm y agregar a quien vaya a publicar.
-2. Generar un **Automation token** (Access Tokens → Generate → Automation) y
-   guardarlo como secret `NPM_TOKEN` del repo.
-3. Verificar que `pnpm build` deja un `dist/` completo — es lo único que se
+2. Verificar que `pnpm build` deja un `dist/` completo: es lo único que se
    publica, junto con README, LICENSE y CHANGELOG.
+3. Publicar la primera versión a mano, con segundo factor.
+4. En GitHub, crear el environment `npm` con una persona que apruebe cada publicación. Va antes que los dos pasos
+   que siguen: si no existe, GitHub lo crea solo y sin aprobación.
+5. En npm, dar de alta el *trusted publisher* del paquete: repo `Iteristech/gateward-sdk`, workflow `release.yml`,
+   environment `npm`. Vence si no publica en 2 días, así que se hace al sacar la versión siguiente.
+6. En GitHub, poner la variable `NPM_PUBLISH` en `true`.
+
+No hay token de npm que guardar: el paquete se publica con la identidad del workflow
+([documentación](https://docs.npmjs.com/trusted-publishers)). **No verificado**: el job no ha corrido nunca, porque el
+paquete todavía no existe.
 
 Un dry run sin publicar nada:
 
@@ -67,8 +75,8 @@ git tag v0.2.0 && git push origin v0.2.0
 El tag dispara `.github/workflows/release.yml`, que **falla antes de tocar npm**
 si el commit no está en `main` o el tag no coincide con `package.json`, y luego corre
 typecheck, lint, tests y build antes de publicar. Son tres jobs: el que instala y compila no
-puede escribir en el repo ni ve el token de npm, y los que publican reciben el tarball ya hecho.
-El de npm corre en un runner de GitHub porque npm no acepta la firma de procedencia de uno propio.
+puede escribir en el repo ni publicar, y los que publican reciben el tarball ya hecho.
+El de npm corre en un runner de GitHub porque npm no acepta la identidad de uno propio.
 
 ## Si algo sale mal
 

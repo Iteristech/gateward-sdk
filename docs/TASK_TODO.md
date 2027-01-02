@@ -22,15 +22,16 @@ El demo (`gateward-sdk-demo`) ejercita **toda** la superficie, incluida la guard
 pasos y el borrado de cuenta.
 
 Distribución: cada tag tiene GitHub Release con el tarball instalable por URL. Próximo paso: que la app piloto lo aplique y
-**publicar en npm** (DIST-001, faltan la org y el token). Su feedback manda sobre el resto del backlog.
+**publicar en npm** (DIST-001, falta la org). Su feedback manda sobre el resto del backlog.
 
 ---
 
 ## Priority 1 — Desbloquear la primera integración
 
 ### DIST-001: Distribución pública `added: 2026-08-03`
-- [ ] Crear la org `gateward` en npm y el secret `NPM_TOKEN`.
-- [ ] Primer `npm publish` — lo corre una persona, no CI (irreversible).
+- [ ] Crear la org `gateward` en npm.
+- [ ] Primer `npm publish`: lo corre una persona, no CI (irreversible).
+- [ ] Environment `npm` con aprobación, *trusted publisher* y variable `NPM_PUBLISH`, en ese orden: `GUIDES/RELEASING.md`, "Primer release".
 - Verificado 2026-12-01: `npm view @gateward/sdk` sigue en 404 (ya lo era el 2026-10-15). El tarball se instala por URL del GitHub Release, sin npm.
 - Onboarding: no (irreversible, lo hace el equipo core).
 - Hecho cuando: `npm view @gateward/sdk` devuelve la versión.

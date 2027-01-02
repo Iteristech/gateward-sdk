@@ -28,6 +28,8 @@ Con [RepoKit](https://github.com/dPeluChe/repokit) instalado, lint y tipos corre
 
 ## Contra un Core real
 
+Para integrar una app no hace falta nada de esto: apunta al Core de staging ([README](../README.md#qué-core-usa-cada-ambiente)).
+
 `pnpm test` usa stubs. `pnpm test:live` ejercita el ciclo completo contra un Core en esta máquina: registro con y sin
 verificación, login, refresh, logout, reset, segundo factor y verificación del token en un backend. Recibe los correos
 él mismo. No corre en CI y se niega a apuntar a otro host, porque crea apps y usuarios.
