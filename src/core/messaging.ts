@@ -57,6 +57,8 @@ export async function unsubscribe(
   await http.request<unknown>(
     "POST",
     route`/v1/lists/unsubscribe/${token}`,
+    // Whoever has the token speaks for that person.
+    { shownPath: "/v1/lists/unsubscribe/:token" },
   );
 }
 

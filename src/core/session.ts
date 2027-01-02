@@ -86,13 +86,14 @@ export abstract class AuthSession {
   watchTabs(): void {
     this.unsubscribeStorage ??=
       this.storage.subscribe?.((tokens, previous) => {
-        this.dropUser();
         if (!tokens) {
+          this.dropUser();
           this.emitter.emit({ event: "signed_out", tokens: null });
         } else if (
           !previous ||
           claimDiffers(tokens.accessToken, previous.accessToken, "sub")
         ) {
+          this.dropUser();
           this.emitter.emit({ event: "signed_in", tokens });
         } else if (tokens.refreshToken !== previous.refreshToken) {
           this.emitter.emit({ event: "token_refreshed", tokens });

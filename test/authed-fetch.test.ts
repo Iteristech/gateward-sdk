@@ -90,6 +90,31 @@ describe("createFetch", () => {
     expect(bearerOf(calls[3]!.headers)).not.toBe(bearerOf(calls[1]!.headers));
   });
 
+  it.each([
+    ["headers", { headers: { "x-trace": "1" } }, "GET", "1"],
+    ["a method", { method: "POST" }, "POST", undefined],
+  ])("signs a Request that comes with %s apart, also on the retry", async (_what, init, method, trace) => {
+    const { fetch, calls } = stubFetch([
+      tokenResponse("first"),
+      { status: 401, json: { error: "expired" } },
+      tokenResponse("second"),
+      { json: { ok: 1 } },
+    ]);
+    const auth = new GatewardAuth({ baseUrl: BASE, appId: APP, fetch });
+    await auth.login("a@b.co", "pw");
+
+    const res = await auth.createFetch({ fetch })(new Request(`${API}/orders`), init);
+
+    expect(res.status).toBe(200);
+    const [first, retry] = [calls[1]!, calls[3]!];
+    for (const call of [first, retry]) {
+      expect(call.method).toBe(method);
+      expect(call.headers["x-trace"]).toBe(trace);
+      expect(bearerOf(call.headers)).toMatch(/^Bearer /);
+    }
+    expect(bearerOf(retry.headers)).not.toBe(bearerOf(first.headers));
+  });
+
   it("retries at most once", async () => {
     const { fetch, calls } = stubFetch([
       tokenResponse("first"),

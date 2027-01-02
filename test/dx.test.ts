@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { GatewardAuth } from "../src/index.js";
+import { GatewardAuth, createWebStorage, type FetchLike } from "../src/index.js";
 import { stubFetch, fakeAccessToken, type StubResponse } from "./helpers.js";
 
 const BASE = "https://core.test";
@@ -53,6 +53,36 @@ describe("observability hooks", () => {
     );
     expect(onError.mock.calls[0]![0].error.status).toBe(401);
   });
+
+  it("never see the token of an unsubscribe link", async () => {
+    const TOKEN = "a1b2/c3d4";
+    const sent: string[] = [];
+    const seen: unknown[] = [];
+    const see = (info: object) => void seen.push(info, ...Object.values(info));
+    const hooks = { onRequest: see, onResponse: see, onError: see, onRetry: see };
+    const answers = [429, 400, 0, 200];
+    const fetch = (async (url: string) => {
+      sent.push(url);
+      const status = answers.shift()!;
+      // Deno and Bun put the address in the error.
+      if (!status) throw new TypeError(`error sending request for url (${url})`);
+      return new Response("{}", { status });
+    }) as unknown as FetchLike;
+    const auth = new GatewardAuth({ baseUrl: BASE, appId: APP, hooks, fetch, retry: { baseDelayMs: 1 } });
+
+    const errors = [
+      await auth.unsubscribeFromList(TOKEN).catch(String),
+      await auth.unsubscribeFromList(TOKEN).catch(String),
+    ];
+    await auth.unsubscribeFromList(TOKEN);
+
+    expect(sent).toHaveLength(4);
+    expect(sent.every((url) => url.endsWith("/a1b2%2Fc3d4"))).toBe(true);
+    expect(errors[1]).toContain("network error calling POST /v1/lists/unsubscribe/:token");
+    const told = [...errors, ...seen.map((value) => (value instanceof Error ? value.message : JSON.stringify(value)))];
+    expect(told.length).toBeGreaterThan(10);
+    expect(told.join()).not.toContain("a1b2");
+  });
 });
 
 describe("auth recovery endpoints", () => {
@@ -93,6 +123,24 @@ describe("auth recovery endpoints", () => {
       status: 401,
       code: "wrong_password",
     });
+  });
+});
+
+describe("createWebStorage", () => {
+  it("says there is none when the browser blocks it", () => {
+    const blocked = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+    Object.defineProperty(globalThis, "localStorage", {
+      configurable: true,
+      get() {
+        throw new DOMException("The operation is insecure.", "SecurityError");
+      },
+    });
+    try {
+      expect(() => createWebStorage()).toThrow("no Web Storage available in this runtime");
+    } finally {
+      if (blocked) Object.defineProperty(globalThis, "localStorage", blocked);
+      else Reflect.deleteProperty(globalThis, "localStorage");
+    }
   });
 });
 

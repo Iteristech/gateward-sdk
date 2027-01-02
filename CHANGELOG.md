@@ -9,8 +9,23 @@ que el SDK expone es `minor`; cambiar la firma de un método existente es
 
 ## [Unreleased]
 
+### Seguridad
+
+- `GatewardServer` pide un `baseUrl` con `https`, salvo en `localhost`: la API key viaja en cada petición. **Puede romper** a quien llega al Core por
+  una red privada sin TLS; se permite con `allowHttp: true` (SDK-134).
+- `GatewardServer` no sigue redirecciones: `fetch` le pasaba la API key al host de destino. Ahora lanza un `GatewardError` con el 3xx (SDK-134).
+- El token de una baja ya no llega a los `hooks` ni a los mensajes de error: ven `/v1/lists/unsubscribe/:token` (SDK-134).
+
+### Corregido
+
+- `createFetch()` firma también un `Request` que llega con `headers` aparte. Antes salía sin `Authorization` y tu API contestaba 401 (SDK-134).
+- Un id vacío lanza, como `"."` y `".."`. Antes, `deleteForm(appId, "")` pedía otra ruta (SDK-134).
+- `createWebStorage()` dice que no hay Web Storage cuando el navegador lo bloquea, en vez de dejar pasar su `SecurityError` (SDK-134).
+
 ### Cambiado
 
+- `GatewardClaims.app_id` es `string | null`: los tokens de un admin de plataforma lo traen en `null`, no ausente (SDK-134).
+- Que otra pestaña renueve la sesión ya no borra al usuario en caché: con varias abiertas, cada renovación volvía a pedir `/v1/auth/me` (SDK-134).
 - Tipos al día con el Core 0.19.2: un campo que puede ser nulo se escribe `X | null` y ya no `null | X`. Es el mismo tipo (SDK-133).
 
 ## [0.14.0] - 2027-01-01

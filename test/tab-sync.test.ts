@@ -177,7 +177,7 @@ describe("cross-tab sync", () => {
     expect(seen.map((c) => c.event)).toEqual(["signed_out"]);
   });
 
-  it("drops the cached user so the next read refetches", async () => {
+  it("drops the cached user when the person changes, and not when only the pair does", async () => {
     const me = {
       json: {
         id: "u1",
@@ -209,7 +209,11 @@ describe("cross-tab sync", () => {
     await auth.login("a@app.com", "pw");
     await auth.getUser();
 
-    fromOtherTab(area, tokens("r2"), null); // another tab signed a different user in
+    fromOtherTab(area, tokens("r2"), tokens("r1")); // another tab renewed the pair
+    await auth.getUser();
+    expect(calls.filter((c) => c.url.endsWith("/v1/auth/me")).length).toBe(1);
+
+    fromOtherTab(area, tokens("r3", "u2"), tokens("r2")); // and then signed a different user in
     await auth.getUser();
 
     expect(calls.filter((c) => c.url.endsWith("/v1/auth/me")).length).toBe(2);
