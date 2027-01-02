@@ -83,12 +83,9 @@ function sign(
   token: string | null,
 ): [RequestInfo | URL, RequestInit | undefined] {
   if (!token) return [input, init];
-  if (isRequest(input)) {
-    const headers = new Headers(input.headers);
-    headers.set("Authorization", `Bearer ${token}`);
-    return [new Request(input, { headers }), init];
-  }
-  const headers = new Headers(init?.headers);
+  // As `fetch` does: headers in `init` stand in for all of the Request's.
+  const own = isRequest(input) ? input.headers : undefined;
+  const headers = new Headers(init?.headers ?? own);
   headers.set("Authorization", `Bearer ${token}`);
   return [input, { ...init, headers }];
 }

@@ -24,12 +24,12 @@ OpenAPI** (`GET /api-docs/openapi.json`), no a mano.
 
 ## Instalación
 
-Todavía **no está publicado en npm** (falta la org `gateward` y el `NPM_TOKEN`, DIST-001).
+Todavía **no está publicado en npm** (falta la org `gateward`, DIST-001).
 Cada tag `vX.Y.Z` crea un GitHub Release con el tarball ya compilado. Se instala desde la
 URL, sin clonar ni compilar. Pide Node 22 o posterior:
 
 ```bash
-pnpm add https://github.com/Iteristech/gateward-sdk/releases/download/v0.14.0/gateward-sdk-0.14.0.tgz
+pnpm add https://github.com/Iteristech/gateward-sdk/releases/download/v0.15.0/gateward-sdk-0.15.0.tgz
 ```
 
 Para desarrollar el SDK junto a una app, el repo clonado al lado, como hacen el dashboard y el demo:
@@ -540,7 +540,11 @@ una vez cada 30 s. Si el Core no responde, sigue con las últimas llaves hasta 2
 `new GatewardServer({ …, verify: { jwksUrl, cacheMaxAgeSec: 600 } })`. Detalle en
 [`docs/ARCHITECTURE/VERIFY.md`](./docs/ARCHITECTURE/VERIFY.md).
 
-Los ids que pasas a los métodos se codifican en la ruta; `"."` y `".."` lanzan.
+Los ids que pasas a los métodos se codifican en la ruta; uno vacío, `"."` y `".."` lanzan.
+
+La API key viaja en cada petición, así que `baseUrl` tiene que ser `https`, salvo en `localhost`. Si tu backend llega al Core por una red
+privada sin TLS (dos contenedores en el mismo servidor), dilo con `allowHttp: true`. Una redirección no se sigue: la key acabaría en otro host.
+El SDK lanza un `GatewardError` con el 3xx.
 
 ## Admin / control-plane
 
@@ -561,7 +565,8 @@ más los helpers `.isUnauthorized` / `.isForbidden` / `.isRateLimited`. `.code` 
 que no cierra la sesión. Tres subclases tienen su sección: `MfaRequiredError`
 ([Segundo factor](#segundo-factor-mfa)), `EmailCodeRequiredError` ([Código por correo](#código-por-correo-cuando-la-entrada-es-rara)) y `CaptchaRequiredError` ([Reto contra bots](#reto-contra-bots-captcha)).
 
-Para logging/metrics, pasá `hooks` a cualquier cliente:
+Para logging/metrics, pasá `hooks` a cualquier cliente. Ni los hooks ni los errores ven el token de una baja: `path` dice
+`/v1/lists/unsubscribe/:token`.
 
 ```ts
 new GatewardServer({
@@ -630,8 +635,9 @@ Dos instancias del Core, con bases de datos separadas:
 | Local, pruebas y staging | El de staging: pídelo a quien administra tu Gateward | `development`, `test` o `staging` | `["development", "test", "staging"]` |
 | Producción | `https://gateward-api.iteris.tech` | `production` | `"production"` |
 
-Local no monta su propio Core: apunta al de stg, así todos prueban sobre los
-mismos registros. Producción nunca se mezcla con eso.
+Tu app en local no monta su propio Core: apunta al de stg, así todos prueban sobre los
+mismos registros. Producción nunca se mezcla con eso. Solo quien cambia este SDK, o corre el demo, levanta un
+Core en su máquina: [docs/DEVELOPMENT.md](./docs/DEVELOPMENT.md#contra-un-core-real).
 
 - Cada app se registra en el Core de su ambiente. Un `appId` de stg no existe en
   producción y al revés.
